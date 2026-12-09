@@ -5,6 +5,9 @@
 ![run](docs/m0-run.png)
 ![hit](docs/m0-hit.png)
 
+跑动循环（两帧交替 + 起伏/倾斜）：
+![run cycle](docs/anim-run.png)
+
 ## 运行
 
 ```
