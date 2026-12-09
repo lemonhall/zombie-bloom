@@ -114,6 +114,10 @@ func popup_heal() -> void:
 
 
 func show_end(result: String) -> void:
+	if result == "":
+		center.text = ""
+		sub.text = ""
+		return
 	if result == "dead":
 		center.text = "YOU DIED"
 		center.modulate = Color(0.95, 0.35, 0.4)

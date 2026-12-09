@@ -41,6 +41,7 @@ func _run() -> void:
 	await _test_gimmicks()
 	await _test_weapon_drops()
 	await _test_bone_thrower()
+	await _test_bone_projectile()
 	await _test_attack_facing()
 	await _test_castle()
 	await _test_progression()
@@ -549,6 +550,36 @@ func _test_bone_thrower() -> void:
 			bones += 1
 		check(bones >= 0, "the thrower runs without errors")
 	castle.queue_free()
+	await _wait_frames(2)
+
+
+func _test_bone_projectile() -> void:
+	print("[bone projectile]")
+	var b: Node2D = load("res://scenes/combat/bone.tscn").instantiate()
+	level.add_child(b)
+	await _wait_frames(1)
+	var sprite: Sprite2D = null
+	for c in b.get_children():
+		if c is Sprite2D:
+			sprite = c
+	# a missing texture made the bone invisible while still dealing damage
+	check(sprite != null and sprite.texture != null, "the bone has a visible texture")
+	b.global_position = Vector2(300, 400)
+	b.aim_at(Vector2(120, 380))
+	check(b.velocity.x < 0.0, "the bone is aimed at the target")
+	b.queue_free()
+
+	# the end-of-run banner must clear when she is revived
+	var hud: Node = load("res://scenes/ui/hud.tscn").instantiate()
+	add_child(hud)
+	await _wait_frames(2)
+	hud.show_end("dead")
+	await _wait_frames(1)
+	hud.show_end("")
+	await _wait_frames(1)
+	var center: Label = hud.get_node("Root/Center")
+	check(center.text == "", "the banner clears on retry (got '%s')" % center.text)
+	hud.queue_free()
 	await _wait_frames(2)
 
 
