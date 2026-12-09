@@ -20,6 +20,7 @@ const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
 const SAVE_SCENE := preload("res://scenes/props/save_point.tscn")
+const SHAFT_SCENE := preload("res://scenes/props/shaft_down.tscn")
 
 const PROP_TEX := {
 	"|": ["res://assets/hd/castle/props/pillar.png", Vector2(0, -150)],
@@ -53,6 +54,8 @@ var _cells: Dictionary = {}
 var _spawns: Array = []
 var _candles: Array = []
 var _leaving := false
+var _hatch_x := -1.0
+var _grace := 0.45
 
 
 func setup(d: Dictionary) -> void:
@@ -70,11 +73,16 @@ func _ready() -> void:
 		_build_from_def()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _grace > 0.0:
+		_grace -= delta
 	if player == null or not is_instance_valid(player):
 		return
 	if player.global_position.y > rows * TILE + 32:
 		player.kill_by_pit()
+	if _grace <= 0.0 and _hatch_x > 0.0 and player.is_on_floor() and Input.is_action_pressed("crouch"):
+		if absf(player.global_position.x - _hatch_x) < 26.0:
+			_on_door_entered("down")
 
 
 # ------------------------------------------------------------------ tutorial
@@ -274,15 +282,55 @@ func _spawn_player_at(tile_x: int, tile_row: int) -> void:
 	player.shook.connect(_on_player_shook)
 
 
+## Nearest column with solid floor to `start`, walking in `dir`. Templates are
+## not always perfectly rectangular, and landing past the end of the floor is a
+## death sentence.
+func _floor_col(start: int, dir: int) -> int:
+	var rows: Array = def.get("rows", [])
+	if rows.size() <= CastleData.GROUND_ROW:
+		return start
+	var line: String = rows[CastleData.GROUND_ROW]
+	var c := clampi(start, 1, line.length() - 2)
+	for i in range(24):
+		if c > 0 and c < line.length() and line[c] == "#":
+			return c
+		c += dir
+		c = clampi(c, 1, line.length() - 2)
+	return start
+
+
+## Spawn column that is on solid floor AND at least 6 tiles away from the door
+## on that side, or she spawns inside the doorway and bounces room to room.
+func _spawn_col(side: String) -> int:
+	var doors: Dictionary = def.get("doors", {})
+	if side != "left" and side != "right":
+		return _floor_col(6, 1)
+	var dir := 1 if side == "left" else -1
+	var col := _floor_col(cols - 6 if side == "right" else 6, dir)
+	if doors.has(side):
+		var door_x := _floor_col(CastleData.door_x(def, side), dir)
+		if absi(col - door_x) < 7:
+			# step inward, away from the wall, not into it
+			var inward := door_x + (8 if side == "left" else -8)
+			col = _floor_col(inward, dir)
+	return col
+
+
 func _spawn_player_def() -> void:
 	var entry := String(def.get("entry", "start"))
+	var shaft_x := int(def.get("shaft_x", 5))
 	if entry == "right":
-		_spawn_player_at(cols - 6, int(def.get("player_row", 10)))
+		_spawn_player_at(_spawn_col("right"), int(def.get("player_row", 10)))
 		player.facing = -1
 	elif entry == "left":
-		# clear of the doorway, or she would bounce straight back out
-		_spawn_player_at(6, int(def.get("player_row", 10)))
+		_spawn_player_at(_spawn_col("left"), int(def.get("player_row", 10)))
 		player.facing = 1
+	elif entry == "up":
+		# arrived from the floor below: start at the bottom of the shaft
+		_spawn_player_at(shaft_x, 12)
+	elif entry == "down":
+		# arrived from above: a few tiles down, clear of the up-door
+		_spawn_player_at(shaft_x, 5)
 	else:
 		_spawn_player_at(int(def.get("player_x", 2)), int(def.get("player_row", 10)))
 
@@ -321,16 +369,40 @@ func _spawn_candles() -> void:
 
 func _build_doors() -> void:
 	var doors: Dictionary = def.get("doors", {})
+	var shaft_x := int(def.get("shaft_x", 5))
 	for side: String in doors:
-		var x := CastleData.door_x(def, side)
 		var d: Node2D = DOOR_SCENE.instantiate()
-		d.position = Vector2(x * TILE + TILE * 0.5, CastleData.door_row(def) * TILE)
+		if side == "down":
+			# deliberate descent: stand on the hatch and press DOWN. A plain
+			# distance check beats an Area2D here, which is fragile to being
+			# built during a physics callback.
+			_hatch_x = shaft_x * TILE + TILE * 0.5
+			var hatch := ColorRect.new()
+			hatch.color = Color(0.30, 0.48, 0.85, 0.22)
+			hatch.size = Vector2(26, 8)
+			hatch.position = Vector2(_hatch_x - 13, CastleData.GROUND_ROW * TILE - 4)
+			hatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(hatch)
+			continue
+		match side:
+			"up":
+				# top of the shaft: climb the ledges to reach it
+				d.position = Vector2(shaft_x * TILE + TILE * 0.5, 2 * TILE)
+			"down":
+				# the hole at the bottom of the shaft
+				d.position = Vector2(shaft_x * TILE + TILE * 0.5, (CastleData.GROUND_ROW + 1) * TILE)
+			_:
+				var dir := -1 if side == "right" else 1
+				var x := _floor_col(CastleData.door_x(def, side), dir)
+				d.position = Vector2(x * TILE + TILE * 0.5, CastleData.door_row(def) * TILE)
 		add_child(d)
 		d.entered.connect(_on_door_entered.bind(side))
 
 
 func _on_door_entered(side: String) -> void:
-	if _leaving:
+	if OS.get_cmdline_user_args().has("--trace"):
+		print("[room] door side=", side, " leaving=", _leaving, " room=", def.get("id", "?"))
+	if _leaving or _grace > 0.0:
 		return
 	_leaving = true
 	exited.emit(side)

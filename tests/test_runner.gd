@@ -383,10 +383,11 @@ func _test_castle() -> void:
 
 	var castle: Node = load("res://scenes/castle/castle.tscn").instantiate()
 	add_child(castle)
-	castle.start("hall")
+	var entrance := String(CastleMap.entrance()["id"])
+	castle.start("")
 	await _wait_frames(3)
-	check(castle.current_id == "hall", "castle starts in the hall")
-	check(_count_zombies(castle.current) > 0, "the hall spawns zombies")
+	check(castle.current_id == entrance, "castle starts in the entrance room")
+	check(_count_zombies(castle.current) > 0, "the entrance spawns zombies")
 	var hall_count := _count_zombies(castle.current)
 
 	# kill one, leave, come back: the room must be repopulated
@@ -398,15 +399,16 @@ func _test_castle() -> void:
 	if z != null:
 		z.take_damage(99, 0)
 	await _wait_frames(3)
+	var right_target := String(CastleMap.by_id(entrance)["links"].get("right", ""))
 	castle._on_room_exit("right")
-	await _wait_frames(4)
-	check(castle.current_id == "gallery", "the right door leads to the gallery")
-	check(_count_zombies(castle.current) > 0, "the gallery spawns zombies too")
+	await _wait_frames(6)
+	check(castle.current_id == right_target, "the right door leads to its neighbour (%s)" % castle.current_id)
+	check(_count_zombies(castle.current) > 0, "the neighbour spawns zombies too")
 	castle._on_room_exit("left")
-	await _wait_frames(4)
-	check(castle.current_id == "hall", "the left door leads back")
+	await _wait_frames(6)
+	check(castle.current_id == entrance, "the left door leads back")
 	check(_count_zombies(castle.current) == hall_count,
-		"re-entering the hall respawns every zombie (%d)" % _count_zombies(castle.current))
+		"re-entering respawns every zombie (%d)" % _count_zombies(castle.current))
 
 	castle.queue_free()
 	await _wait_frames(2)

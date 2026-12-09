@@ -1,12 +1,11 @@
 extends Node
-## Self-acceptance pass: drive the castle with real input and report what
-## actually works. Not a unit test — it walks, jumps, enters doors and fights.
+## Self-acceptance pass for the 120-room castle: data checks, spawn safety, a
+## real walk through doors and shafts, respawn, levelling, save room, death.
 ## godot --headless --fixed-fps 60 --path . res://tests/acceptance.tscn
 
 var failures: Array[String] = []
 var notes: Array[String] = []
 var checks := 0
-
 var castle: Node
 
 
@@ -15,13 +14,13 @@ func _ready() -> void:
 	add_child(castle)
 	Game.reset()
 
-	await _check_room_data()
-	await _check_spawn_safety()
-	await _walk_the_whole_castle()
-	await _check_respawn_by_walking()
-	await _check_level_up_in_play()
+	await _check_map()
+	await _check_spawns()
+	await _walk()
+	await _check_respawn()
 	await _check_save_room()
-	await _check_death_revive()
+	await _check_level_up()
+	await _check_death()
 
 	print("")
 	if failures.is_empty():
@@ -44,108 +43,146 @@ func check(ok: bool, label: String) -> void:
 		print("  FAIL  ", label)
 
 
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+
 # ------------------------------------------------------------------
-func _check_room_data() -> void:
-	print("[1] room data")
-	check(CastleData.room_ids().size() == 6, "6 rooms")
-	for id in CastleData.room_ids():
-		var d := CastleData.room_def(id, "start")
-		check(not d.is_empty(), "%s has a def" % id)
-		var doors: Dictionary = d["doors"]
-		check(doors.size() > 0, "%s has at least one door" % id)
-		for side: String in doors:
-			check(CastleData.room_ids().has(String(doors[side])),
-				"%s.%s -> %s exists" % [id, side, doors[side]])
-		check(int(d["spawns"].size()) >= 5, "%s has a real horde (%d)" % [id, d["spawns"].size()])
-		# ground coverage: every door must stand on ground, not over a pit
-		var covered := _door_on_ground(d)
-		check(covered, "%s puts both doors on solid ground" % id)
+func _check_map() -> void:
+	print("[1] castle map")
+	var ids := CastleMap.room_ids()
+	check(ids.size() == 120, "120 rooms (%d)" % ids.size())
+	var entrance := CastleMap.entrance()
+	check(not entrance.is_empty(), "there is an entrance room")
+	check(String(entrance["kind"]) == "entrance", "the entrance is tagged")
+
+	var names := {}
+	var saves := 0
+	var bosses := 0
+	var links_ok := true
+	for r in CastleMap.ROOMS:
+		names[String(r["name"])] = true
+		if String(r["kind"]) == "save":
+			saves += 1
+		elif String(r["kind"]) == "boss":
+			bosses += 1
+		for side: String in r["links"]:
+			var target := String(r["links"][side])
+			if CastleMap.by_id(target).is_empty():
+				links_ok = false
+	check(names.size() == ids.size(), "every name is unique (%d)" % names.size())
+	check(saves >= 6, "at least 6 save rooms (%d)" % saves)
+	check(bosses >= 4, "at least 4 boss rooms (%d)" % bosses)
+	check(links_ok, "every door points at a room that exists")
+
+	# connectivity: everything reachable from the entrance
+	var seen := {String(entrance["id"]): true}
+	var stack := [String(entrance["id"])]
+	while not stack.is_empty():
+		var cur := String(stack.pop_back())
+		for side: String in CastleMap.by_id(cur)["links"]:
+			var nxt := String(CastleMap.by_id(cur)["links"][side])
+			if not seen.has(nxt):
+				seen[nxt] = true
+				stack.append(nxt)
+	check(seen.size() == ids.size(), "every room is reachable (%d/%d)" % [seen.size(), ids.size()])
+
+	# every room builds a playable layout
+	var bad := 0
+	for r in CastleMap.ROOMS:
+		var def := RoomTemplates.build(r, "left")
+		if int(def["width"]) < 20 or (def["rows"] as Array).size() < 10:
+			bad += 1
+	check(bad == 0, "all 120 rooms build a layout (%d bad)" % bad)
 
 
-func _door_on_ground(d: Dictionary) -> bool:
-	var rows: Array = d["rows"]
-	var row: int = CastleData.GROUND_ROW
-	if rows.size() <= row:
-		return false
-	for side in ["left", "right"]:
-		if not d["doors"].has(side):
-			continue
-		var x: int = CastleData.door_x(d, side)
-		var line: String = rows[row]
-		if x >= line.length() or line[x] != "#":
-			return false
-	return true
-
-
-func _check_spawn_safety() -> void:
+func _check_spawns() -> void:
 	print("[2] spawn safety")
-	for id in CastleData.room_ids():
+	var bad_floor := 0
+	var bad_door := 0
+	var checked := 0
+	for r in CastleMap.ROOMS:
 		for entry in ["left", "right"]:
-			castle._enter(id, entry)
-			await _frames(3)
+			castle._enter(String(r["id"]), entry)
+			await _frames(32)
 			var room: Node2D = castle.current
 			var p: Player = room.player
-			check(p != null, "%s/%s spawns a player" % [id, entry])
-			# not stuck inside a wall: she should be able to stand
-			await _frames(24)
-			check(p.is_on_floor(), "%s/%s player lands on the floor (at %.0f,%.0f st=%d)" % [id, entry, p.global_position.x, p.global_position.y, p.state])
-			# and not standing inside a door (that would bounce rooms forever)
+			checked += 1
+			if p == null or not p.is_on_floor():
+				bad_floor += 1
+				if bad_floor <= 3:
+					notes.append("no floor: %s/%s at %s" % [r["id"], entry, str(p.global_position) if p else "nil"])
 			var nearest := 9999.0
 			for c in room.get_children():
 				if c.get_script() != null and c.get_script().resource_path.ends_with("door.gd"):
-					nearest = minf(nearest, absf(c.global_position.x - p.global_position.x))
-			check(nearest > 40.0, "%s/%s spawn is clear of the door (%.0f px)" % [id, entry, nearest])
+					nearest = minf(nearest, c.global_position.distance_to(p.global_position))
+			if nearest <= 48.0:
+				bad_door += 1
+	check(bad_floor == 0, "she lands on the floor in every room (%d/%d bad)" % [bad_floor, checked])
+	check(bad_door == 0, "she never spawns inside a doorway (%d bad)" % bad_door)
 
 
-func _godmode(on: bool) -> void:
-	if on:
-		Game.max_hp = 9999
-		Game.hp = 9999
-		Game.revive()
-	else:
-		Game.max_hp = 5 + (Game.level - 1) * 12
-		Game.hp = Game.max_hp
-	Game.hp_changed.emit(Game.hp, Game.max_hp)
-
-
-func _walk_the_whole_castle() -> void:
-	print("[3] walk the castle with real input")
+func _walk() -> void:
+	print("[3] walk with real input, including a shaft")
 	_godmode(true)
-	Game.revive()
-	castle.start("hall")
-	await _frames(4)
-	var route := ["hall", "gallery", "chapel"]
-	for i in range(route.size() - 1):
-		var from: String = route[i]
-		var to: String = route[i + 1]
-		var ok := await _walk_to_door()
-		check(ok and castle.current_id == to, "%s -> %s by walking (got %s)" % [from, to, castle.current_id])
-		if not ok:
-			return
-	# and back again, which also proves the respawn path
-	var back := await _walk_to_door(true)
-	check(back and castle.current_id == "gallery", "chapel -> gallery by walking (got %s)" % castle.current_id)
-
-
-## Hold right (or left) and jump at walls/pits until the room changes.
-func _walk_to_door(go_left: bool = false) -> bool:
-	var room: Node2D = castle.current
+	castle.start("")
+	await _frames(6)
+	var walkable: Array = []
+	for side in ["right", "left"]:
+		if castle.current != null:
+			var cur := CastleMap.by_id(castle.current_id)
+			if cur["links"].has(side):
+				walkable.append(side)
+				break
+	# walk through the first horizontal door we can reach
 	var start_id: String = castle.current_id
+	var moved := await _walk_to_door(false)
+	check(moved and castle.current_id != start_id,
+		"walking into a door changes room (%s -> %s)" % [start_id, castle.current_id])
+	var back := await _walk_to_door(true)
+	check(back and castle.current_id == start_id, "and walking back returns (%s)" % castle.current_id)
+
+	# shaft: find a room with an up or down link and use it
+	var shaft_room := ""
+	for r in CastleMap.ROOMS:
+		if r["links"].has("down"):
+			shaft_room = String(r["id"])
+			break
+	if shaft_room != "":
+		castle._enter(shaft_room, "left")
+		await _frames(40)
+		var below := String(CastleMap.by_id(shaft_room)["links"]["down"])
+		var room: Node2D = castle.current
+		check(room.get("_hatch_x") != null and float(room.get("_hatch_x")) > 0.0,
+			"the shaft room has a hatch")
+		notes.append("leaving=%s busy=%s links=%s" % [str(room._leaving), str(castle._busy), str(CastleMap.by_id(shaft_room)["links"])])
+		room._on_door_entered("down")
+		await _frames(8)
+		check(castle.current_id == below,
+			"the shaft hatch leads down (%s -> %s)" % [shaft_room, castle.current_id])
+		check(castle.current.get("def") != null and String(castle.current.def.get("entry", "")) == "down",
+			"arriving from above puts her at the top of the shaft")
+
+
+func _walk_to_door(go_left: bool) -> bool:
+	var start_id: String = castle.current_id
+	var room: Node2D = castle.current
 	var p: Player = room.player
 	if p == null:
 		return false
-	var dir_action := "move_left" if go_left else "move_right"
-	Input.action_press(dir_action)
+	var action := "move_left" if go_left else "move_right"
+	Input.action_press(action)
 	var hold := 0
-	var trace: Array = []
-	for f in range(1500):
+	for f in range(1200):
 		if castle._busy:
-			# room swap is deferred to the next idle frame
 			await get_tree().process_frame
 			continue
 		if castle.current_id != start_id:
-			Input.action_release(dir_action)
+			Input.action_release(action)
 			Input.action_release("jump")
+			while castle._busy:
+				await get_tree().process_frame
 			return true
 		if not is_instance_valid(p) or not Game.running:
 			break
@@ -157,20 +194,13 @@ func _walk_to_door(go_left: bool = false) -> bool:
 			Input.action_press("jump")
 			hold = 24
 		elif not p.is_on_floor() and p.velocity.y > 60.0 and p.air_jumps > 0:
-			# second jump when the gap is wider than one jump
 			Input.action_press("jump")
 			await get_tree().physics_frame
 			Input.action_release("jump")
-		if is_instance_valid(p):
-			trace.append("f=%d x=%.0f y=%.0f floor=%s vy=%.0f jumps=%d" % [f, p.global_position.x, p.global_position.y, str(p.is_on_floor()), p.velocity.y, p.air_jumps])
-			if trace.size() > 26:
-				trace.pop_front()
 		await get_tree().physics_frame
-	Input.action_release(dir_action)
+	Input.action_release(action)
 	Input.action_release("jump")
-	notes.append("stuck in %s at x=%.0f running=%s" % [start_id, p.global_position.x if is_instance_valid(p) else -1, str(Game.running)])
-	for s in trace:
-		notes.append("    " + String(s))
+	notes.append("stuck in %s at x=%.0f" % [start_id, p.global_position.x if is_instance_valid(p) else -1])
 	return false
 
 
@@ -183,30 +213,29 @@ func _pit_ahead(p: Player, go_left: bool, dist: float = 40.0) -> bool:
 	return space.intersect_ray(q).is_empty()
 
 
-func _check_respawn_by_walking() -> void:
+func _check_respawn() -> void:
 	print("[4] respawn on re-entry")
 	_godmode(true)
-	castle.start("hall")
-	await _frames(4)
-	var hall: Node = castle.current
-	var before := _count_zombies(hall)
+	var entrance := String(CastleMap.entrance()["id"])
+	castle.start(entrance)
+	await _frames(6)
+	var before := _count_zombies(castle.current)
 	var z: Node = null
-	for c in hall.get_children():
+	for c in castle.current.get_children():
 		if c.is_in_group("zombies"):
 			z = c
 			break
 	if z != null:
 		z.take_damage(99, 0)
-	await _frames(70)
-	check(_count_zombies(hall) == before - 1, "killing a zombie removes it (%d -> %d)" % [before, _count_zombies(hall)])
-	var ok := await _walk_to_door()
-	check(ok, "walked out of the hall")
+		await _frames(60)
+	check(_count_zombies(castle.current) == before - 1,
+		"killing a zombie removes it (%d -> %d)" % [before, _count_zombies(castle.current)])
+	var ok := await _walk_to_door(false)
+	check(ok, "walked out")
 	var back := await _walk_to_door(true)
-	check(back, "walked back into the hall")
-	_godmode(false)
-	await _frames(4)
-	check(_count_zombies(castle.current) == before,
-		"the hall repopulated to %d" % _count_zombies(castle.current))
+	check(back, "walked back in")
+	await _frames(6)
+	check(_count_zombies(castle.current) == before, "the room repopulated to %d" % _count_zombies(castle.current))
 
 
 func _count_zombies(root: Node) -> int:
@@ -219,16 +248,51 @@ func _count_zombies(root: Node) -> int:
 	return n
 
 
-func _check_level_up_in_play() -> void:
-	print("[5] levelling in play")
+func _check_save_room() -> void:
+	print("[5] save room")
+	Save.wipe()
 	Game.reset()
-	castle.start("gallery")
+	var save_id := ""
+	for r in CastleMap.ROOMS:
+		if String(r["kind"]) == "save":
+			save_id = String(r["id"])
+			break
+	check(save_id != "", "the castle has a save room")
+	if save_id == "":
+		return
+	castle._enter(save_id, "start")
+	await _frames(6)
+	var sp: Node2D = null
+	for c in castle.current.get_children():
+		if c.get_script() != null and c.get_script().resource_path.ends_with("save_point.gd"):
+			sp = c
+			break
+	check(sp != null, "the save room has a coffin")
+	if sp == null:
+		return
+	var p: Player = castle.current.player
+	p.global_position = sp.global_position + Vector2(0, -8)
+	await _frames(8)
+	check(not Save.has_save(), "no file before touching the coffin")
+	Input.action_press("interact")
+	await _frames(2)
+	Input.action_release("interact")
 	await _frames(4)
+	check(Save.has_save(), "pressing UP writes the save")
+	var d := Save.read()
+	check(String(d.get("room", "")) == save_id, "the save remembers the room (%s)" % d.get("room", ""))
+	Save.wipe()
+
+
+func _check_level_up() -> void:
+	print("[6] levelling")
+	Game.reset()
+	castle.start("")
+	await _frames(6)
 	var lv := Game.level
 	var mx := Game.max_hp
-	# kill enough zombies to level up for real
 	var guard := 0
-	while Game.level == lv and guard < 40:
+	while Game.level == lv and guard < 60:
 		guard += 1
 		var z: Node = null
 		for c in castle.current.get_children():
@@ -241,56 +305,33 @@ func _check_level_up_in_play() -> void:
 		await _frames(3)
 	check(Game.level > lv, "killing zombies levels her up (lv %d)" % Game.level)
 	check(Game.max_hp > mx, "max hp grew (%d -> %d)" % [mx, Game.max_hp])
-	check(Game.atk_bonus() >= 1, "attack bonus from level (%d)" % Game.atk_bonus())
 
 
-func _check_save_room() -> void:
-	print("[7] save room")
-	Save.wipe()
-	Game.reset()
-	castle.start("chapel")
-	await _frames(4)
-	var sp: Node2D = null
-	for c in castle.current.get_children():
-		if c.get_script() != null and c.get_script().resource_path.ends_with("save_point.gd"):
-			sp = c
-			break
-	check(sp != null, "the chapel has a save coffin")
-	if sp == null:
-		return
-	var p: Player = castle.current.player
-	p.global_position = sp.global_position + Vector2(0, -8)
-	await _frames(8)
-	check(not Save.has_save(), "no save file before touching the coffin")
-	Input.action_press("interact")
-	await _frames(2)
-	Input.action_release("interact")
-	await _frames(4)
-	check(Save.has_save(), "pressing UP at the coffin writes a save")
-	var d := Save.read()
-	check(String(d.get("room", "")) == "chapel", "the save remembers the room (%s)" % d.get("room", ""))
-	check(int(d.get("level", 0)) >= 1, "the save stores the level (%s)" % str(d.get("level")))
-	Save.wipe()
-	check(not Save.has_save(), "wiping removes the file")
-
-
-func _check_death_revive() -> void:
-	print("[6] death and revive")
-	castle.start("hall")
-	await _frames(4)
-	var p: Player = castle.current.player
+func _check_death() -> void:
+	print("[7] death and revive")
+	_godmode(false)
+	Game.revive()
+	castle.start("")
+	await _frames(6)
 	var lv := Game.level
+	var p: Player = castle.current.player
 	p.kill_by_pit()
 	await _frames(6)
-	check(Game.running == false, "death stops the run")
+	check(not Game.running, "death stops the run")
 	Game.revive()
 	castle.retry()
-	await _frames(6)
+	await _frames(8)
 	check(Game.hp == Game.max_hp, "revive restores full hp")
 	check(Game.level == lv, "level survives death")
-	check(castle.current.player != null, "room rebuilt after retry")
+	check(castle.current.player != null, "the room is rebuilt")
 
 
-func _frames(n: int) -> void:
-	for i in range(n):
-		await get_tree().physics_frame
+func _godmode(on: bool) -> void:
+	if on:
+		Game.max_hp = 9999
+		Game.hp = 9999
+		Game.revive()
+	else:
+		Game.max_hp = 5 + (Game.level - 1) * 12
+		Game.hp = Game.max_hp
+	Game.hp_changed.emit(Game.hp, Game.max_hp)

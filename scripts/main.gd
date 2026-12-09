@@ -15,11 +15,11 @@ func _ready() -> void:
 	castle.map_changed.connect(_on_map_changed)
 	map.castle = castle
 	Game.run_ended.connect(_on_run_end)
-	var room := "hall"
+	var room := String(CastleMap.entrance()["id"])
 	var visited: Array = []
 	if Save.has_save():
 		var saved_room := Save.apply_to_game()
-		if saved_room != "" and CastleData.ROOMS.has(saved_room):
+		if saved_room != "" and not CastleMap.by_id(saved_room).is_empty():
 			room = saved_room
 		visited = Save.saved_visited()
 		hud.toast("CONTINUED  LV %d" % Game.level)

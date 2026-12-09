@@ -1,7 +1,7 @@
 extends Node
 class_name Castle
-## Owns the current room. Walking through a door frees the room and builds the
-## neighbour, which is also what makes every enemy respawn on re-entry.
+## Owns the current room of the 120-room castle. Walking through a door frees
+## the room and builds the neighbour, which is also what respawns every enemy.
 
 signal room_changed(id: String, room_name: String)
 signal map_changed
@@ -20,39 +20,48 @@ func _ready() -> void:
 	add_to_group("castle")
 
 
-func start(id: String = "hall", restore_visited: Array = []) -> void:
+func start(id: String = "", restore_visited: Array = []) -> void:
 	visited.clear()
 	for v in restore_visited:
 		visited[String(v)] = true
 	_busy = false
+	if id == "":
+		id = String(CastleMap.entrance()["id"])
 	_enter(id, "start")
 
 
 func retry() -> void:
-	## Death: rebuild the same room and leave the player at its entrance.
 	_enter(current_id, entry_dir)
 
 
+func room_name_of(id: String) -> String:
+	var r := CastleMap.by_id(id)
+	return String(r.get("name", id))
+
+
 func _enter(id: String, entry: String) -> void:
+	if OS.get_cmdline_user_args().has("--trace"):
+		print("[castle] enter ", id, " entry=", entry)
 	if current != null and is_instance_valid(current):
 		remove_child(current)
 		current.queue_free()
 		current = null
 
-	var d := CastleData.room_def(id, entry)
-	if d.is_empty():
+	var meta := CastleMap.by_id(id)
+	if meta.is_empty():
 		push_error("no such room: " + id)
 		return
 
+	var def := RoomTemplates.build(meta, entry)
 	var room: Node2D = ROOM_SCENE.instantiate()
-	room.setup(d)
+	room.setup(def)
 	add_child(room)
 	current = room
 	current_id = id
 	entry_dir = entry
 	visited[id] = true
 	room.exited.connect(_on_room_exit)
-	room_changed.emit(id, String(d["name"]))
+	room_changed.emit(id, String(meta["name"]))
 	map_changed.emit()
 	_busy = false
 
@@ -60,23 +69,18 @@ func _enter(id: String, entry: String) -> void:
 func _on_room_exit(side: String) -> void:
 	if _busy:
 		return
-	var d := CastleData.room_def(current_id)
-	var doors: Dictionary = d.get("doors", {})
-	if not doors.has(side):
+	var meta := CastleMap.by_id(current_id)
+	var links: Dictionary = meta.get("links", {})
+	if OS.get_cmdline_user_args().has("--trace"):
+		print("[castle] exit side=", side, " from=", current_id, " links=", links.keys())
+	if not links.has(side):
 		return
-	var target := String(doors[side])
-	if target == "":
-		return
+	var target := String(links[side])
 	_busy = true
-	var entry := "left" if side == "right" else "right"
+	var entry: String = String({"right": "left", "left": "right", "up": "up", "down": "down"}.get(side, "start"))
 	Sfx.play_varied("pickup", 0.05, -6.0)
-	# the door fires from a physics callback; building a room there would add
+	# the door fires inside a physics callback; building a room there would add
 	# collision shapes mid-flush
-	call_deferred("_enter", target, entry)
-
-
-func room_name_of(id: String) -> String:
-	for r in CastleData.ROOMS:
-		if String(r["id"]) == id:
-			return String(r["name"])
-	return id
+	call_deferred("_enter", target, String(entry))
+	if OS.get_cmdline_user_args().has("--trace"):
+		print("[castle] deferred to ", target)
