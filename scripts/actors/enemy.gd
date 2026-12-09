@@ -7,6 +7,7 @@ extends CharacterBody2D
 const BONE_SCENE := preload("res://scenes/combat/bone.tscn")
 
 @export var enemy_id: String = ""
+@export var tier: int = 0
 
 var data: Dictionary = {}
 var hp := 3
@@ -24,10 +25,11 @@ var sprite: Sprite2D
 
 func _ready() -> void:
 	add_to_group("zombies")
-	data = Enemies.by_id(enemy_id)
+	# a mutable copy: the roster is a const table and some behaviours tweak it
+	data = Enemies.by_id(enemy_id).duplicate()
 	if data.is_empty():
-		data = Enemies.LIST[0]
-	hp = int(data["hp"])
+		data = Enemies.LIST[0].duplicate()
+	hp = int(data["hp"]) + tier
 	_flying = bool(data.get("flying", false))
 	_anchor = position
 	_phase = randf() * TAU

@@ -299,7 +299,7 @@ func _check_level_up() -> void:
 		guard += 1
 		var z: Node = null
 		for c in castle.current.get_children():
-			if c.is_in_group("zombies") and c.state != Zombie.State.DEAD:
+			if c.is_in_group("zombies") and is_instance_valid(c):
 				z = c
 				break
 		if z == null:

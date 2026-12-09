@@ -577,8 +577,11 @@ static func _parse_enemies(rows: Array) -> Array:
 		for x in range(line.length()):
 			var ch := line[x]
 			if ch in ["z", "r", "b", "k", "K"]:
-				var kind: String = String({"z": "walker", "r": "runner", "b": "brute", "k": "bone", "K": "charger"}[ch])
-				out.append({"x": x, "row": y, "kind": kind})
+				# z/r/b now draw from the 100-enemy roster; k/K keep the two
+				# hand-built specialists
+				var kind: String = String({"z": "roster", "r": "roster", "b": "roster",
+					"k": "bone", "K": "charger"}[ch])
+				out.append({"x": x, "row": y, "kind": kind, "seed": x * 31 + y * 17})
 	return out
 
 

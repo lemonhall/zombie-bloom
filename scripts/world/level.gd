@@ -613,6 +613,7 @@ func _spawn_player_def() -> void:
 
 func _spawn_zombies() -> void:
 	var tier := int(def.get("tier", 0))
+	var zone := String(def.get("zone", "ground"))
 	for s: Dictionary in _spawns:
 		var spawn_kind := String(s["kind"])
 		var z: Node2D
@@ -620,6 +621,12 @@ func _spawn_zombies() -> void:
 			z = BONE_SCENE.instantiate()
 		elif spawn_kind == "charger":
 			z = CHARGER_SCENE.instantiate()
+		elif spawn_kind == "roster":
+			# one of the 100, picked from this floor's pool and this spawn's seed
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(s.get("seed", 1)) + 7919
+			z = ENEMY_SCENE.instantiate()
+			z.enemy_id = Enemies.pick_for_zone(zone, rng)
 		else:
 			z = ZOMBIE_SCENE.instantiate()
 			z.kind = spawn_kind
