@@ -1,0 +1,15 @@
+# Godot 4
+.godot/
+*.translation
+
+# Local preview / screenshots from tooling
+.preview/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Python tooling
+__pycache__/
+*.pyc

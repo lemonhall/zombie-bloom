@@ -1,0 +1,8 @@
+{
+  "model": "openai/gpt-image-2.5-sunburst",
+  "prompt": "Character design, single female character, full body head to feet, centered, isolated on a fully transparent background, no ground shadow, no floor, no text, no border, no watermark. Anime cel-shaded style, clean thick dark outline, flat two-tone shading, compact readable silhouette for a 2D action platformer.\nAn 18-year-old zombie-apocalypse survivor: short black bob haircut with one magenta streak, pale skin, sharp amber eyes, confident half-smile; cropped off-white hoodie with a torn hem and rolled sleeves, black pleated mini skirt, thigh-high black socks, scuffed chunky combat boots, fingerless gloves; gripping a dented aluminium baseball bat over her right shoulder. Three-quarter view facing left, standing idle, weight on the back leg. High detail on the face, clear separation between limbs and torso so the sprite can be rigged in layers.",
+  "size": "1024x1024",
+  "n": 1,
+  "output_format": "png",
+  "background": "transparent"
+}

@@ -1,0 +1,113 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+[ext_resource type="Texture2D" path="res://assets/hd/ui/heart_full.png" id="2_heart"]
+[ext_resource type="Texture2D" path="res://assets/hd/ui/vignette.png" id="3_vig"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Heart1" type="TextureRect" parent="Root"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 28.0
+offset_bottom = 26.0
+texture = ExtResource("2_heart")
+
+[node name="Heart2" type="TextureRect" parent="Root"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 10.0
+offset_right = 52.0
+offset_bottom = 26.0
+texture = ExtResource("2_heart")
+
+[node name="Heart3" type="TextureRect" parent="Root"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 10.0
+offset_right = 76.0
+offset_bottom = 26.0
+texture = ExtResource("2_heart")
+
+[node name="Kill" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 480.0
+offset_top = 8.0
+offset_right = 628.0
+offset_bottom = 30.0
+theme_override_colors/font_color = Color(0.86, 0.88, 0.95, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.75)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+text = "KILLS 0"
+horizontal_alignment = 2
+
+[node name="Center" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 140.0
+offset_right = 640.0
+offset_bottom = 184.0
+theme_override_colors/font_color = Color(0.96, 0.96, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Sub" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 186.0
+offset_right = 640.0
+offset_bottom = 210.0
+theme_override_colors/font_color = Color(0.8, 0.82, 0.9, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="HintBg" type="ColorRect" parent="Root"]
+layout_mode = 0
+offset_top = 318.0
+offset_right = 640.0
+offset_bottom = 348.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.06, 0.5)
+
+[node name="Hint" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 322.0
+offset_right = 640.0
+offset_bottom = 344.0
+theme_override_colors/font_color = Color(0.76, 0.79, 0.9, 1)
+theme_override_font_sizes/font_size = 15
+text = "A / D  MOVE      SPACE  JUMP      J  SLASH"
+horizontal_alignment = 1
+
+[node name="Vignette" type="TextureRect" parent="Root"]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+z_index = -10
+texture = ExtResource("3_vig")
+
+[node name="Flash" type="ColorRect" parent="Root"]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0)

@@ -1,0 +1,68 @@
+# Zombie Bloom — 项目约定（给 AI agent 看的）
+
+## 这是什么
+
+2D 横版动作平台跳跃。主角是球棒少女，敌人是「暗影僵尸」。
+Godot 4.7.2，内部分辨率 **640×360**（窗口 1280×720），GL Compatibility 渲染器，Windows 桌面。
+
+## 引擎与命令
+
+引擎（不要用 PATH 里的 `godot`，本机没有）：
+
+```
+E:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
+```
+
+| 目的 | 命令 |
+| --- | --- |
+| 玩 | `<引擎> --path E:\development\zombie-bloom` |
+| 导入资源（改了 png 后必跑） | `<引擎> --headless --path . --import` |
+| 冒烟测试（30 项断言，退出码 0=过） | `<引擎> --headless --path . res://tests/test_runner.tscn` |
+| 自动通关探测（无敌人） | `<引擎> --headless --fixed-fps 60 --path . res://tests/traversal_probe.tscn` |
+| 自动通关探测（带僵尸） | 同上，末尾加 `-- --zombies` |
+| 截图（真实渲染，跑 3 秒脚本化操作后截图） | `<引擎> --path . -- --shot` → `.preview/shot.png` |
+
+`--fixed-fps 60` 让 headless 跑得比实时快，是跑长时间探测的关键。
+
+## 目录
+
+```
+scripts/autoload/   Game（血量/击杀/结局信号）、Sfx（音效池）
+scripts/actors/     player.gd（状态机+手感）、zombie.gd（巡逻/追击/撕咬）
+scripts/world/      level.gd（关卡=数据，含地形/刷怪/背景/相机）、camera_rig.gd
+scripts/ui/         hud.gd（心、击杀数、结算、闪白）
+scripts/util/       sprite_sheet.gd（从 png 组装 SpriteFrames）
+scenes/             main / world/level_01 / actors/{player,zombie} / ui/hud
+tests/              test_runner（断言）、traversal_probe（自动通关）
+tools/              资源生成脚本（Python + Pillow）
+assets/art/         出图原图（不要手改）
+assets/hd/          游戏实际使用的图（由 tools 生成）
+```
+
+## 美术管线
+
+- 主角是 **OFOX 出图的动漫立绘**（透明底），`tools/build_hero_frames.py` 把各姿势裁切、按同一缩放比缩到 176px 高、**底边对齐**装进 220×200 画布。
+- 僵尸是 **程序化剪影**：`tools/build_hd_assets.py` 用关节角度算姿态，画胶囊体 + 月光蓝描边 + 红眼，3 种体型 × 6 帧。
+- 地形/招牌/视差背景同样由 `build_hd_assets.py` 生成，夜间冷色调，32px 格子。
+- 出图脚本：`C:\Users\lemon\.codex\skills\ofox-imagegen\scripts\generate.py`，key 在**机器级环境变量** `OFOX_IMG_API_KEY`（不在用户环境里，Python 里从 HKLM 读）。
+- 每次出图都要显式要求：全透明底、无地面阴影、无文字、全身、厚描边平涂。
+
+## 代码约定
+
+- 主角手感参数集中在 `player.gd` 顶部常量；跳跃高度 ≈3.9 格（124px），2 格坑必然能过。
+- 攻击判定用 `PhysicsShapeQueryParameters2D` 直查（`_attack_query`），不要改回 Area2D 重叠缓存——开启 monitoring 的那一帧查不到，会漏刀。
+- 攻击有 `state != State.ATTACK` 的互斥判断：连按不能重置攻击计时，否则判定窗口永远打不开。
+- 木平台是单向碰撞（能跳上去、能从下方穿过），见 `level.gd::_make_tileset`。
+- 关卡是数据：`level.gd` 里 `_ground/_plat/_rect/_spawns`，改关卡只改这一段。
+- 不用 `python -c "..."` 在 PowerShell 里做多行替换（引号会被吃掉），写 `.py` 到 `tools/` 再跑。
+
+## 当前状态（2026-12-09）
+
+M0 已过：一条 140 格关卡可跑跳砍通关，20 只僵尸，死亡重开，HUD，相机跟随+震屏。
+详见 `docs/plan/v1-index.md`。
+
+## 待办
+
+- 主角奔跑/跳跃只有单帧姿势，动作不够顺（下一步：i2i 补 2–3 帧，或做分层骨骼）
+- 场景只有一条街，缺少可交互物件
+- 音效是素材包里的，未做混音
