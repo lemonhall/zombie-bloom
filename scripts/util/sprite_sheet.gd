@@ -22,6 +22,7 @@ static func hero_frames() -> SpriteFrames:
 	_add(sf, "attack", _seq(HERO_DIR + "/hero_attack", 4, idle), 16.0, false)
 	_add(sf, "kick", _seq(HERO_DIR + "/hero_kick", 2, idle), 12.0, false)
 	_add(sf, "crouch", _seq(HERO_DIR + "/hero_crouch", 2, idle), 6.0, false)
+	_add(sf, "sweep", _seq(HERO_DIR + "/hero_sweep", 2, idle), 12.0, false)
 	_add(sf, "hurt", _seq(HERO_DIR + "/hero_hurt", 2, idle), 6.0, false)
 	_add(sf, "dead", _seq(HERO_DIR + "/hero_dead", 2, idle), 4.0, false)
 	return sf

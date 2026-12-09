@@ -265,6 +265,7 @@ func _build_camera() -> void:
 
 func _on_exit_body(body: Node2D) -> void:
 	if body == player:
+		Sfx.play("clear", 1.0, -2.0)
 		Game.clear()
 
 

@@ -43,8 +43,8 @@ const COMBO := [
 		"arc": 0.46, "arc_y": -44.0, "arc_rot": -1.2, "anim": "kick", "hit_y": -34.0},
 ]
 
-const CROUCH_ATTACK := {"time": 0.24, "from": 0.05, "to": 0.14, "dmg": 3, "lunge": 56.0,
-	"arc": 0.30, "arc_y": -22.0, "arc_rot": 0.0, "anim": "crouch", "hit_y": -20.0}
+const CROUCH_ATTACK := {"time": 0.30, "from": 0.06, "to": 0.17, "dmg": 3, "lunge": 95.0,
+	"arc": 0.34, "arc_y": -18.0, "arc_rot": 0.0, "anim": "sweep", "hit_y": -16.0}
 
 const SPRITE_SCALE := 0.5
 const SPRITE_OFFSET_Y := -49.0
@@ -185,7 +185,7 @@ func _air_jump() -> void:
 	jump_buffer = 0.0
 	air_jumps -= 1
 	state = State.JUMP
-	Sfx.play_varied("jump", 0.22)
+	Sfx.play_varied("jump2", 0.08)
 	_spin_t = 0.30
 	var tw := create_tween()
 	tw.tween_property(sprite, "rotation", -TAU * facing, 0.30).from(0.0)
@@ -206,8 +206,6 @@ func _set_crouch(on: bool) -> void:
 	if sh:
 		sh.size = Vector2(sh.size.x, target)
 	body_shape.position.y = -target * 0.5
-	if on and is_on_floor():
-		_squash = maxf(_squash, 0.5)
 
 
 func _handle_attack(delta: float) -> void:
@@ -259,7 +257,12 @@ func _begin_attack() -> void:
 	hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
 	sprite.play(String(_cfg["anim"]))
 	_spawn_slash(_cfg)
-	Sfx.play_varied("swing", 0.15)
+	if step < 0:
+		Sfx.play_varied("sweep", 0.12)
+	elif step == 2:
+		Sfx.play_varied("swing_heavy", 0.08)
+	else:
+		Sfx.play_varied("swing", 0.15)
 	velocity.x = facing * float(_cfg["lunge"])
 	if step == 2:
 		Sfx.play_varied("hit", 0.05)
@@ -275,7 +278,12 @@ func _try_hit(target: Node) -> void:
 	_hit_ids[id] = true
 	target.take_damage(int(_cfg.get("dmg", 2)), global_position.x)
 	struck.emit(target)
-	Sfx.play_varied("hit", 0.15)
+	if _cfg == CROUCH_ATTACK:
+		Sfx.play_varied("sweep", 0.10, 2.0)
+	elif _combo == 2:
+		Sfx.play_varied("kick", 0.10)
+	else:
+		Sfx.play_varied("hit", 0.15)
 
 
 func _on_hitbox_body(b: Node) -> void:
@@ -315,7 +323,7 @@ func _die() -> void:
 	hitbox.monitorable = false
 	sprite.play("dead")
 	velocity = Vector2(0.0, -160.0)
-	Sfx.play("game_over", 1.0, -4.0)
+	Sfx.play("die", 1.0, -2.0)
 	died.emit()
 	var t := create_tween()
 	t.parallel().tween_property(sprite, "rotation", 1.45, 0.45)
@@ -339,6 +347,7 @@ func _post_move() -> void:
 			state = State.IDLE
 			_squash = 1.0
 			air_jumps = AIR_JUMPS
+			Sfx.play_varied("land", 0.12, -3.0)
 			dust.restart()
 			dust.emitting = true
 	else:

@@ -137,7 +137,7 @@ func _test_crouch() -> void:
 	check(crouch_h < stand_h, "crouch shrinks the hitbox (%.0f -> %.0f)" % [stand_h, crouch_h])
 	check(player.crouching, "crouch state is active while held")
 	player._begin_attack()
-	check(String(player._cfg["anim"]) == "crouch", "crouch attack has its own move")
+	check(String(player._cfg["anim"]) == "sweep", "crouch attack uses the sweep pose")
 	check(float(player._cfg["hit_y"]) > -30.0, "crouch attack sweeps low")
 	await _wait_frames(18)
 	Input.action_release("crouch")

@@ -2,14 +2,20 @@ extends Node
 ## Tiny pooled SFX player. Non-positional, pitched for variety.
 
 const STREAMS := {
-	"jump": "res://assets/audio/Jump.wav",
-	"swing": "res://assets/audio/Hit3.wav",
-	"hit": "res://assets/audio/Hit1.wav",
-	"hurt": "res://assets/audio/Explosion2.wav",
-	"kill": "res://assets/audio/Kill.wav",
+	"jump": "res://assets/sfx/jump.wav",
+	"jump2": "res://assets/sfx/jump2.wav",
+	"land": "res://assets/sfx/land.wav",
+	"swing": "res://assets/sfx/swing.wav",
+	"swing_heavy": "res://assets/sfx/swing_heavy.wav",
+	"sweep": "res://assets/sfx/sweep.wav",
+	"hit": "res://assets/sfx/hit.wav",
+	"kick": "res://assets/sfx/kick.wav",
+	"hurt": "res://assets/sfx/hurt.wav",
+	"die": "res://assets/sfx/die.wav",
+	"clear": "res://assets/sfx/clear.wav",
+	"z_hit": "res://assets/sfx/z_hit.wav",
+	"z_die": "res://assets/sfx/z_die.wav",
 	"groan": "res://assets/audio/zombie_groan.wav",
-	"zombie_die": "res://assets/audio/zombie_die.wav",
-	"game_over": "res://assets/audio/GameOver.wav",
 }
 
 const POOL := 10
@@ -42,5 +48,5 @@ func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	p.play()
 
 
-func play_varied(sound: String, spread: float = 0.12) -> void:
-	play(sound, 1.0 + randf_range(-spread, spread))
+func play_varied(sound: String, spread: float = 0.12, volume_db: float = 0.0) -> void:
+	play(sound, 1.0 + randf_range(-spread, spread), volume_db)

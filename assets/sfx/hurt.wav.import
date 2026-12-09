@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dtjku03htiu36"
-path="res://.godot/imported/GameOver.wav-f6a037da91023dec236ca65cdb5d5199.sample"
+uid="uid://b4onmwconqyhq"
+path="res://.godot/imported/hurt.wav-f9e15987cf0d0247f8a182945127f72d.sample"
 
 [deps]
 
-source_file="res://assets/audio/GameOver.wav"
-dest_files=["res://.godot/imported/GameOver.wav-f6a037da91023dec236ca65cdb5d5199.sample"]
+source_file="res://assets/sfx/hurt.wav"
+dest_files=["res://.godot/imported/hurt.wav-f9e15987cf0d0247f8a182945127f72d.sample"]
 
 [params]
 

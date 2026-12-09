@@ -204,6 +204,7 @@ func take_damage(amount: int, from_x: float) -> void:
 		return
 	hp -= amount
 	_hurt_flash = 0.10
+	Sfx.play_varied("z_hit", 0.18)
 	blood.restart()
 	blood.emitting = true
 	var push := 1.0 if global_position.x > from_x else -1.0
@@ -220,7 +221,7 @@ func take_damage(amount: int, from_x: float) -> void:
 func _die() -> void:
 	state = State.DEAD
 	Game.add_kill()
-	Sfx.play_varied("zombie_die", 0.1)
+	Sfx.play_varied("z_die", 0.1)
 	blood.restart()
 	blood.emitting = true
 	sprite.play("dead")
