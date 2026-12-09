@@ -12,12 +12,15 @@ var _frames: Array[Texture2D] = []
 func _ready() -> void:
 	z_index = 3
 	scale = Vector2(SCALE, SCALE)
+	centered = false
 	for i in range(6):
 		var p := "res://assets/hd/items/whip_%d.png" % i
 		if ResourceLoader.exists(p):
 			_frames.append(load(p))
 	if not _frames.is_empty():
 		texture = _frames[0]
+		# the braid sits on the frame's vertical centre line; put that line on the grip
+		offset = Vector2(0.0, -_frames[0].get_height() * 0.5)
 
 
 func _process(delta: float) -> void:

@@ -319,6 +319,7 @@ func _apply_weapon(cfg: Dictionary) -> void:
 	cfg["to"] = float(cfg["to"]) * float(w["speed"])
 	cfg["dmg"] = maxi(1, int(round(float(cfg["dmg"]) * float(w["dmg"]))))
 	cfg["arc"] = float(cfg["arc"]) * float(w["reach"])
+	cfg["hit_y"] = float(cfg["hit_y"]) + float(w.get("hit_y_off", 0.0))
 
 
 func _on_weapon_changed(_id: String) -> void:
@@ -565,7 +566,9 @@ func _spawn_lash() -> void:
 	var l: Sprite2D = LASH_SCENE.instantiate()
 	# texture runs handle(left) -> tip(right); mirror only when she faces left
 	l.flip_h = facing < 0
-	l.position = Vector2(facing * 16.0, -46.0)
+	# grip sits in her raised hand: canvas (150,62) mirrored by flip_h
+	l.position = Vector2(-facing * 20.0, -68.0)
+	l.rotation = 0.12 * facing
 	add_child(l)
 
 
