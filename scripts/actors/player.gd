@@ -93,6 +93,12 @@ var _atk_step := 0
 @onready var shadow: Sprite2D = $Shadow
 @onready var weapon_sprite: Sprite2D = $WeaponSprite
 
+## Which way each pose art faces. Most are drawn facing left; the crouch sweep
+## points its leg to the right, and the leg is what defines its hit direction.
+const ART_FACES := {
+	"sweep": 1,
+}
+
 const CARRY := {
 	"default": {"y": -46.0, "rot": 0.62},
 	"crouch": {"y": -36.0, "rot": 1.25},
@@ -295,7 +301,7 @@ func _begin_attack() -> void:
 	_atk_step = step
 	state = State.ATTACK
 	# the swing keeps one facing for its whole duration, so lock it in now
-	sprite.flip_h = facing > 0
+	sprite.flip_h = _flip_for(String(_cfg["anim"]))
 	_attack_t = 0.0
 	_hit_ids.clear()
 	var w: Dictionary = Weapons.get_weapon(Game.weapon)
@@ -515,7 +521,12 @@ func _animate(axis: float) -> void:
 			else:
 				_play_if_not("idle")
 	if state != State.ATTACK:
-		sprite.flip_h = facing > 0
+		sprite.flip_h = _flip_for(sprite.animation)
+
+
+func _flip_for(anim: String) -> bool:
+	var art_faces: int = ART_FACES.get(anim, -1)
+	return facing != art_faces
 
 
 func _play_if_not(anim: String) -> void:
@@ -578,10 +589,14 @@ func _update_sprite_fx(delta: float) -> void:
 
 func _spawn_lash() -> void:
 	var l: Sprite2D = LASH_SCENE.instantiate()
-	# texture runs handle(left) -> tip(right); mirror only when she faces left
+	# texture runs handle(left) -> tip(right); mirror by scale because flip_h on a
+	# non-centred sprite mirrors in place instead of swapping sides
 	l.scale = Vector2(LASH_SCALE * (1.0 if facing > 0 else -1.0), LASH_SCALE)
-	# grip sits in her raised hand: canvas (150,62) mirrored by flip_h
-	l.position = Vector2(-facing * 20.0, -68.0)
+	# grip sits in her hand; crouching drops both the hand and the lash
+	if crouching:
+		l.position = Vector2(facing * 14.0, -34.0)
+	else:
+		l.position = Vector2(-facing * 20.0, -68.0)
 	l.rotation = 0.12 * facing
 	add_child(l)
 

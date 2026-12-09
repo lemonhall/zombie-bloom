@@ -357,6 +357,14 @@ func _test_attack_facing() -> void:
 	check(player.sprite.flip_h == false, "swing facing left does not mirror the sprite")
 	await _wait_frames(20)
 
+	# the crouch sweep art points its leg the other way, so it flips inverted
+	player.facing = 1
+	check(player._flip_for("sweep") == false, "sweep facing right is not mirrored")
+	player.facing = -1
+	check(player._flip_for("sweep") == true, "sweep facing left is mirrored")
+	player.facing = 1
+	check(player._flip_for("attack") == true, "bat attack keeps the default convention")
+
 
 func _test_pit_death() -> void:
 	print("[death]")
