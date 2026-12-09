@@ -92,6 +92,15 @@ var _atk_step := 0
 @onready var shadow: Sprite2D = $Shadow
 @onready var weapon_sprite: Sprite2D = $WeaponSprite
 
+const CARRY := {
+	"default": {"y": -46.0, "rot": 0.62},
+	"crouch": {"y": -36.0, "rot": 1.25},
+	"sweep": {"y": -36.0, "rot": 1.25},
+	"jump": {"y": -46.0, "rot": 0.75},
+	"fall": {"y": -46.0, "rot": 0.75},
+	"throw": {"y": -50.0, "rot": 0.62},
+}
+
 const WEAPON_TEX := {
 	"bat": preload("res://assets/hd/weapons/bat.png"),
 	"knife": preload("res://assets/hd/weapons/knife.png"),
@@ -349,11 +358,13 @@ func _update_weapon_sprite() -> void:
 		return
 	# the attack frames already draw the weapon in hand
 	weapon_sprite.visible = sprite.animation != "attack" and state != State.DEAD
-	# carried at the back hip so it never covers her face or the swing arc
-	weapon_sprite.position = Vector2(-facing * 10.0, -38.0)
-	weapon_sprite.z_index = 1
-	var tilt := clampf(velocity.x / 1500.0, -0.22, 0.22)
-	weapon_sprite.rotation = tilt + (-0.18 if facing > 0 else 0.18)
+	# slung across her back, drawn behind the body: reads as carried instead of
+	# pasted to her hand, and no per-pose hand data is needed
+	var carry: Dictionary = CARRY.get(sprite.animation, CARRY["default"])
+	weapon_sprite.position = Vector2(-facing * 15.0, float(carry["y"]))
+	weapon_sprite.rotation = float(carry["rot"]) * facing
+	weapon_sprite.z_index = -1
+	weapon_sprite.flip_h = facing > 0
 
 
 ## Short on-screen message; the HUD owns the label.

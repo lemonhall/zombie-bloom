@@ -113,6 +113,24 @@ func _ready() -> void:
 	player._begin_attack()
 	await _frames(9)
 	await _capture("shot_whip2")
+	await _frames(30)
+
+	# weapon carry: run and crouch with each weapon
+	var shots := [["bat", "carry_bat_run", "run"], ["sword", "carry_sword_run", "run"], ["whip", "carry_whip_run", "run"], ["bat", "carry_bat_crouch", "crouch"]]
+	for s in shots:
+		Game.set_weapon(s[0])
+		await _frames(4)
+		if s[2] == "run":
+			Input.action_press("move_right")
+			await _frames(14)
+			await _capture(String(s[1]))
+			Input.action_release("move_right")
+		else:
+			Input.action_press("crouch")
+			await _frames(8)
+			await _capture(String(s[1]))
+			Input.action_release("crouch")
+		await _frames(6)
 
 	get_tree().quit()
 
