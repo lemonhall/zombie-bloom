@@ -1,0 +1,20 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/props/candle.gd" id="1_candle"]
+[ext_resource type="Texture2D" path="res://assets/hd/items/candle_0.png" id="2_candle"]
+
+[sub_resource type="RectangleShape2D" id="Shape_candle"]
+size = Vector2(16, 36)
+
+[node name="Candle" type="Area2D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_candle")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -20)
+texture = ExtResource("2_candle")
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -18)
+shape = SubResource("Shape_candle")

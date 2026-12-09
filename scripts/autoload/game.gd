@@ -1,14 +1,23 @@
 extends Node
-## Global run state. One stage per run in M0; reload_current_scene() restarts.
+## Global run state: HP, kills, hearts (sub-weapon ammo), current weapon and
+## sub-weapon. One stage per run in M0; reload_current_scene() restarts.
 
 signal hp_changed(hp: int, max_hp: int)
 signal kills_changed(kills: int)
+signal hearts_changed(hearts: int)
+signal weapon_changed(id: String)
+signal sub_changed(id: String)
 signal run_ended(result: String)  # "dead" | "clear"
 
-const MAX_HP := 3
+const MAX_HP := 5
+const START_HP := 3
+const MAX_HEARTS := 99
 
-var hp: int = MAX_HP
+var hp: int = START_HP
 var kills: int = 0
+var hearts: int = 0
+var weapon: String = "bat"
+var sub: String = ""
 var running: bool = true
 var result: String = ""
 
@@ -23,6 +32,7 @@ func _register_input() -> void:
 		"move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE, KEY_W, KEY_UP, KEY_Z],
 		"attack": [KEY_J, KEY_K, KEY_X],
+		"sub": [KEY_L],
 		"crouch": [KEY_S, KEY_DOWN],
 		"restart": [KEY_R],
 		"pause": [KEY_ESCAPE],
@@ -34,9 +44,10 @@ func _register_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
-	# gamepad: d-pad + A/B
+	# gamepad: d-pad + face buttons
 	var pad := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT,
-		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "crouch": JOY_BUTTON_DPAD_DOWN}
+		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "sub": JOY_BUTTON_Y,
+		"crouch": JOY_BUTTON_DPAD_DOWN}
 	for action: String in pad:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
@@ -46,12 +57,18 @@ func _register_input() -> void:
 
 
 func reset() -> void:
-	hp = MAX_HP
+	hp = START_HP
 	kills = 0
+	hearts = 0
+	weapon = "bat"
+	sub = ""
 	running = true
 	result = ""
 	hp_changed.emit(hp, MAX_HP)
 	kills_changed.emit(kills)
+	hearts_changed.emit(hearts)
+	weapon_changed.emit(weapon)
+	sub_changed.emit(sub)
 
 
 func hurt(amount: int = 1) -> bool:
@@ -66,9 +83,39 @@ func hurt(amount: int = 1) -> bool:
 	return true
 
 
+func heal(amount: int = 1) -> bool:
+	if hp >= MAX_HP:
+		return false
+	hp = mini(MAX_HP, hp + amount)
+	hp_changed.emit(hp, MAX_HP)
+	return true
+
+
 func add_kill() -> void:
 	kills += 1
 	kills_changed.emit(kills)
+
+
+func add_hearts(n: int) -> void:
+	hearts = clampi(hearts + n, 0, MAX_HEARTS)
+	hearts_changed.emit(hearts)
+
+
+func spend_heart() -> bool:
+	if hearts <= 0:
+		return false
+	add_hearts(-1)
+	return true
+
+
+func set_weapon(id: String) -> void:
+	weapon = id
+	weapon_changed.emit(weapon)
+
+
+func set_sub(id: String) -> void:
+	sub = id
+	sub_changed.emit(sub)
 
 
 func clear() -> void:

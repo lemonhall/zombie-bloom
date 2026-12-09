@@ -13,6 +13,7 @@ const STREAMS := {
 	"hurt": "res://assets/sfx/hurt.wav",
 	"die": "res://assets/sfx/die.wav",
 	"clear": "res://assets/sfx/clear.wav",
+	"pickup": "res://assets/sfx/pickup.wav",
 	"z_hit": "res://assets/sfx/z_hit.wav",
 	"z_die": "res://assets/sfx/z_die.wav",
 	"groan": "res://assets/audio/zombie_groan.wav",

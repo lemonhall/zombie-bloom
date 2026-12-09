@@ -49,6 +49,7 @@ const CROUCH_ATTACK := {"time": 0.30, "from": 0.06, "to": 0.17, "dmg": 3, "lunge
 const SPRITE_SCALE := 0.5
 const SPRITE_OFFSET_Y := -49.0
 const SLASH_TEX := preload("res://assets/hd/fx/slash.png")
+const DAGGER_SCENE := preload("res://scenes/combat/dagger.tscn")
 
 @export var max_hp: int = 3
 
@@ -70,7 +71,10 @@ var _combo := 0
 var _combo_window := 0.0
 var _attack_t := 0.0
 var _attack_cd := 0.0
+var _sub_cd := 0.0
 var _cfg: Dictionary = {}
+var _sweep := false
+var _atk_step := 0
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var body_shape: CollisionShape2D = $Body
@@ -104,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	_handle_hurt(delta)
 	_handle_crouch()
 	_handle_attack(delta)
+	_handle_sub()
 
 	var axis := Input.get_axis("move_left", "move_right")
 	if state == State.HURT:
@@ -129,6 +134,7 @@ func _tick_timers(delta: float) -> void:
 	_t += delta
 	invuln = maxf(invuln - delta, 0.0)
 	_attack_cd = maxf(_attack_cd - delta, 0.0)
+	_sub_cd = maxf(_sub_cd - delta, 0.0)
 	_spin_t = maxf(_spin_t - delta, 0.0)
 	if _combo_window > 0.0:
 		_combo_window -= delta
@@ -246,20 +252,23 @@ func _attack_query() -> void:
 
 func _begin_attack() -> void:
 	var step := _combo
-	if crouching:
-		_cfg = CROUCH_ATTACK
+	_sweep = crouching
+	if _sweep:
+		_cfg = CROUCH_ATTACK.duplicate()
 		step = -1
 	else:
-		_cfg = COMBO[step]
+		_cfg = COMBO[step].duplicate()
+	_apply_weapon(_cfg)
+	_atk_step = step
 	state = State.ATTACK
 	_attack_t = 0.0
 	_hit_ids.clear()
 	hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
 	sprite.play(String(_cfg["anim"]))
 	_spawn_slash(_cfg)
-	if step < 0:
+	if _sweep:
 		Sfx.play_varied("sweep", 0.12)
-	elif step == 2:
+	elif _atk_step == 2:
 		Sfx.play_varied("swing_heavy", 0.08)
 	else:
 		Sfx.play_varied("swing", 0.15)
@@ -267,6 +276,35 @@ func _begin_attack() -> void:
 	if step == 2:
 		Sfx.play_varied("hit", 0.05)
 		shook.emit(2.6)
+
+
+## A weapon scales damage, wind-up and arc of the same three moves.
+func _apply_weapon(cfg: Dictionary) -> void:
+	var w: Dictionary = Weapons.get_weapon(Game.weapon)
+	cfg["time"] = float(cfg["time"]) * float(w["speed"])
+	cfg["from"] = float(cfg["from"]) * float(w["speed"])
+	cfg["to"] = float(cfg["to"]) * float(w["speed"])
+	cfg["dmg"] = maxi(1, int(round(float(cfg["dmg"]) * float(w["dmg"]))))
+	cfg["arc"] = float(cfg["arc"]) * float(w["reach"])
+
+
+func _handle_sub() -> void:
+	if _sub_cd > 0.0:
+		return
+	if Game.sub == "" or Game.hearts <= 0:
+		return
+	if state == State.HURT or state == State.DEAD:
+		return
+	if not Input.is_action_just_pressed("sub"):
+		return
+	if not Game.spend_heart():
+		return
+	var d: Node2D = DAGGER_SCENE.instantiate()
+	d.dir = float(facing)
+	d.global_position = global_position + Vector2(facing * 24.0, -44.0)
+	get_parent().add_child(d)
+	_sub_cd = 0.34
+	Sfx.play_varied("swing", 0.05, -2.0)
 
 
 func _try_hit(target: Node) -> void:
@@ -278,9 +316,9 @@ func _try_hit(target: Node) -> void:
 	_hit_ids[id] = true
 	target.take_damage(int(_cfg.get("dmg", 2)), global_position.x)
 	struck.emit(target)
-	if _cfg == CROUCH_ATTACK:
+	if _sweep:
 		Sfx.play_varied("sweep", 0.10, 2.0)
-	elif _combo == 2:
+	elif _atk_step == 2:
 		Sfx.play_varied("kick", 0.10)
 	else:
 		Sfx.play_varied("hit", 0.15)

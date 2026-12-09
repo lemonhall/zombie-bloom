@@ -57,6 +57,10 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 
 - 主角手感参数集中在 `player.gd` 顶部常量；跳跃高度 ≈3.9 格（124px），2 格坑必然能过。二段跳 `AIR_JUMPS=1`，落地重置。
 - 三连击配置在 `player.gd::COMBO`（每段的时长、判定窗口、伤害、位移、弧光）。`CROUCH_ATTACK` 是蹲下时的低扫。加招式改这两张表。
+- 武器只做倍率（`scripts/game/weapons.gd`）：伤害 / 出招速度 / 攻击距离，套在同一套三连击上。加武器改这张表 + 捡拾分支。
+- 全局状态（血量、红心、武器、副武器）都在 `Game` autoload，用信号通知 HUD；不要在 actor 里存副本。
+- 烛台在敌人物理层（layer 4），靠玩家攻击的形状直查被命中；`take_damage()` 里生成掉落并自毁。
+- 拾取物、匕首、烛台都是独立场景（`scenes/pickups`、`scenes/combat`、`scenes/props`），掉落表在 `level.gd::CANDLES`。
 - 蹲下靠 `crouching` 布尔 + 碰撞盒高度切换（`_set_crouch`），不是独立 State——避免状态机分支爆炸。
 - 攻击判定用 `PhysicsShapeQueryParameters2D` 直查（`_attack_query`），不要改回 Area2D 重叠缓存——开启 monitoring 的那一帧查不到，会漏刀。
 - 攻击有 `state != State.ATTACK` 的互斥判断：连按不能重置攻击计时，否则判定窗口永远打不开。

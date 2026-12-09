@@ -14,6 +14,28 @@ const T_PLANK := 3
 
 const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
+const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
+
+## Castlevania candles: one slash, one drop. (x in tiles, item id)
+const CANDLES := [
+	{"x": 9, "drop": "heart"},
+	{"x": 16, "drop": "heart"},
+	{"x": 22, "drop": "heart"},
+	{"x": 31, "drop": "potion"},
+	{"x": 40, "drop": "heart"},
+	{"x": 43, "drop": "knife"},
+	{"x": 50, "drop": "heart"},
+	{"x": 57, "drop": "heart"},
+	{"x": 63, "drop": "dagger"},
+	{"x": 71, "drop": "heart"},
+	{"x": 77, "drop": "heart"},
+	{"x": 84, "drop": "potion"},
+	{"x": 92, "drop": "heart"},
+	{"x": 100, "drop": "heart"},
+	{"x": 111, "drop": "sword"},
+	{"x": 121, "drop": "heart"},
+	{"x": 127, "drop": "heart"},
+]
 
 var player: Player
 var camera: Camera2D
@@ -31,6 +53,7 @@ func _ready() -> void:
 	_build_exit()
 	_spawn_player()
 	_spawn_zombies()
+	_spawn_candles()
 	_build_camera()
 
 
@@ -221,6 +244,14 @@ func _spawn_zombies() -> void:
 		z.kind = String(s["kind"])
 		z.global_position = Vector2(int(s["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
 		add_child(z)
+
+
+func _spawn_candles() -> void:
+	for c: Dictionary in CANDLES:
+		var k: Node2D = CANDLE_SCENE.instantiate()
+		k.drop = String(c["drop"])
+		k.global_position = Vector2(int(c["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
+		add_child(k)
 
 
 func _build_exit() -> void:

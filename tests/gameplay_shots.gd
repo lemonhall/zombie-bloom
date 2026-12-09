@@ -1,0 +1,63 @@
+extends Node
+## Captures the new Castlevania loop: candle -> drop -> pickup -> sub weapon.
+## godot --path . res://tests/gameplay_shots.tscn
+
+var level: Node2D
+var player: Player
+
+
+func _ready() -> void:
+	level = load("res://scenes/world/level_01.tscn").instantiate()
+	add_child(level)
+	add_child(load("res://scenes/ui/hud.tscn").instantiate())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player = level.player
+	Game.add_hearts(3)
+	Game.set_sub("dagger")
+
+	# stand next to the first candle and swing through it
+	player.global_position = Vector2(9 * 32 - 40, 512)
+	player.facing = 1
+	await get_tree().create_timer(0.5).timeout
+	await _capture("shot_candle")
+
+	player._combo = 0
+	player._attack_cd = 0.0
+	player._begin_attack()
+	await _frames(8)
+	await _capture("shot_break")
+
+	# walk over the drop
+	Input.action_press("move_right")
+	await _frames(18)
+	Input.action_release("move_right")
+	await _frames(4)
+	await _capture("shot_pickup")
+
+	# throw the dagger at the nearest zombie
+	var z: Zombie = null
+	for n in get_tree().get_nodes_in_group("zombies"):
+		if n.state != Zombie.State.DEAD:
+			z = n
+			break
+	if z:
+		z.global_position = player.global_position + Vector2(150, 0)
+	player.facing = 1
+	Input.action_press("sub")
+	await _frames(2)
+	Input.action_release("sub")
+	await _frames(6)
+	await _capture("shot_dagger")
+
+	get_tree().quit()
+
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+
+func _capture(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://.preview/%s.png" % name)

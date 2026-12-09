@@ -32,6 +32,10 @@ func _run() -> void:
 	await _test_combo()
 	await _test_crouch()
 	await _test_double_jump()
+	await _test_pickups()
+	await _test_candle()
+	await _test_weapons()
+	await _test_dagger()
 	await _test_pit_death()
 
 
@@ -167,6 +171,101 @@ func _test_double_jump() -> void:
 func _wait_frames(n: int) -> void:
 	for i in range(n):
 		await get_tree().physics_frame
+
+
+func _test_pickups() -> void:
+	print("[pickups]")
+	var PICK := load("res://scenes/pickups/pickup.tscn")
+	Game.add_hearts(-99)
+	var h: Node2D = PICK.instantiate()
+	h.kind = "heart"
+	h.global_position = player.global_position + Vector2(0, -30)
+	level.add_child(h)
+	await _wait_frames(6)
+	check(Game.hearts == 1, "heart pickup adds ammo (got %d)" % Game.hearts)
+
+	Game.hp = 1
+	Game.hp_changed.emit(Game.hp, Game.MAX_HP)
+	var p: Node2D = PICK.instantiate()
+	p.kind = "potion"
+	p.global_position = player.global_position + Vector2(0, -30)
+	level.add_child(p)
+	await _wait_frames(6)
+	check(Game.hp == 2, "potion heals one heart (hp=%d)" % Game.hp)
+
+
+func _test_candle() -> void:
+	print("[candles]")
+	var spot := Vector2(1500, 512)
+	var c: Node2D = load("res://scenes/props/candle.tscn").instantiate()
+	c.drop = "heart"
+	c.global_position = spot
+	level.add_child(c)
+	await _wait_frames(2)
+	c.take_damage(1, 0.0)
+	await _wait_frames(3)
+	var dropped := false
+	for p in get_tree().get_nodes_in_group("pickups"):
+		if p.global_position.distance_to(spot) < 48.0:
+			dropped = true
+	check(dropped, "candle drops a pickup next to itself")
+	check(level.get_tree().get_nodes_in_group("candles").size() > 0, "candles are in the level")
+
+
+func _test_weapons() -> void:
+	print("[weapons]")
+	var PICK := load("res://scenes/pickups/pickup.tscn")
+	for id in ["knife", "sword"]:
+		var w: Node2D = PICK.instantiate()
+		w.kind = id
+		w.global_position = player.global_position + Vector2(0, -30)
+		level.add_child(w)
+		await _wait_frames(6)
+		check(Game.weapon == id, "picking up the %s equips it" % id)
+	Game.set_weapon("bat")
+	player._combo = 0
+	player._begin_attack()
+	var bat_dmg := int(player._cfg["dmg"])
+	await _wait_frames(16)
+	Game.set_weapon("sword")
+	player._combo = 0
+	player._attack_cd = 0.0
+	player.state = Player.State.IDLE
+	player._begin_attack()
+	var sword_dmg := int(player._cfg["dmg"])
+	check(sword_dmg > bat_dmg, "sword hits harder than bat (%d vs %d)" % [sword_dmg, bat_dmg])
+	await _wait_frames(24)
+	Game.set_weapon("bat")
+
+
+func _test_dagger() -> void:
+	print("[sub weapon]")
+	Game.set_sub("dagger")
+	Game.add_hearts(5)
+	player.facing = 1
+	player.global_position = Vector2(200, 512)
+	player.state = Player.State.IDLE
+	await _wait_frames(2)
+	var hearts_before := Game.hearts
+	Input.action_press("sub")
+	await _wait_frames(2)
+	Input.action_release("sub")
+	await _wait_frames(2)
+	check(Game.hearts == hearts_before - 1, "throwing costs one heart")
+	var shots := get_tree().get_nodes_in_group("projectiles")
+	check(shots.size() >= 1, "a dagger is in flight")
+
+	var z: Zombie = null
+	for n in get_tree().get_nodes_in_group("zombies"):
+		if n.state != Zombie.State.DEAD:
+			z = n
+			break
+	if z:
+		z.global_position = Vector2(320, 512)
+		z.set_physics_process(false)
+		var hp_before := z.hp
+		await _wait_frames(24)
+		check(z.hp < hp_before, "dagger damages the zombie (%d -> %d)" % [hp_before, z.hp])
 
 
 func _test_pit_death() -> void:

@@ -171,6 +171,13 @@ def main() -> None:
     tail = tone(0.55, 190.0, 70.0, "saw") * env(n, 0.01, 0.45, 1.8) * 0.55
     save("z_die", mix(body, lowpass(tail, 900.0)))
 
+    # pickup: bright two-tone ping
+    n1 = int(SR * 0.07)
+    n2 = int(SR * 0.10)
+    p1 = tone(0.07, 880.0, 880.0, "tri") * env(n1, 0.002, 0.6, 2.0)
+    p2 = tone(0.10, 1320.0, 1320.0, "tri") * env(n2, 0.002, 0.7, 2.2)
+    save("pickup", np.concatenate([p1 * 0.5, p2 * 0.6]))
+
     # death: falling minor tone with a body drop
     n = int(SR * 0.9)
     fall = tone(0.9, 330.0, 70.0, "tri") * env(n, 0.01, 0.35, 1.6)
