@@ -172,8 +172,6 @@ func atk_bonus() -> int:
 
 
 func add_exp(amount: int) -> void:
-	if not running:
-		return
 	exp += amount
 	var levels := 0
 	while exp >= exp_total(level + 1):
@@ -185,6 +183,15 @@ func add_exp(amount: int) -> void:
 		hp_changed.emit(hp, max_hp)
 		level_up.emit(level)
 	exp_changed.emit(exp, exp_to_next(), level)
+
+
+## Hard death: used by pits, which ignore remaining hp.
+func die() -> void:
+	hp = 0
+	running = false
+	result = "dead"
+	hp_changed.emit(hp, max_hp)
+	run_ended.emit(result)
 
 
 ## Death in a castle room costs progress in that room, not the whole run.

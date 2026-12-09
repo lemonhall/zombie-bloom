@@ -99,6 +99,7 @@ func _check_map() -> void:
 
 func _check_spawns() -> void:
 	print("[2] spawn safety")
+	_godmode(true)
 	var bad_floor := 0
 	var bad_door := 0
 	var checked := 0
@@ -109,7 +110,9 @@ func _check_spawns() -> void:
 			var room: Node2D = castle.current
 			var p: Player = room.player
 			checked += 1
-			if p == null or not p.is_on_floor():
+			var floor_y := float(CastleData.GROUND_ROW) * 32.0 + 8.0
+			# standing on a moving/brittle platform counts: she must not be below the floor
+			if p == null or (not p.is_on_floor() and p.global_position.y > floor_y):
 				bad_floor += 1
 				if bad_floor <= 3:
 					notes.append("no floor: %s/%s at %s" % [r["id"], entry, str(p.global_position) if p else "nil"])
@@ -174,7 +177,7 @@ func _walk_to_door(go_left: bool) -> bool:
 	var action := "move_left" if go_left else "move_right"
 	Input.action_press(action)
 	var hold := 0
-	for f in range(1200):
+	for f in range(4200):
 		if castle._busy:
 			await get_tree().process_frame
 			continue

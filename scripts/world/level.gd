@@ -20,7 +20,10 @@ const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
 const SAVE_SCENE := preload("res://scenes/props/save_point.tscn")
-const SHAFT_SCENE := preload("res://scenes/props/shaft_down.tscn")
+const MOVER_SCENE := preload("res://scenes/props/moving_platform.tscn")
+const BRITTLE_SCENE := preload("res://scenes/props/brittle_platform.tscn")
+const SPRING_SCENE := preload("res://scenes/props/spring.tscn")
+const SPIKES_SCENE := preload("res://scenes/props/spikes.tscn")
 
 const PROP_TEX := {
 	"|": ["res://assets/hd/castle/props/pillar.png", Vector2(0, -150)],
@@ -160,6 +163,7 @@ func _build_from_def() -> void:
 	_build_tiles()
 	_build_background()
 	_build_props()
+	_build_gimmicks()
 	_place_coffin()
 	_spawn_player_def()
 	_spawn_zombies()
@@ -167,6 +171,53 @@ func _build_from_def() -> void:
 	_separate_spawns()
 	_build_doors()
 	_build_camera()
+
+
+## Platforms and hazards authored into the room map.
+##   m vertical mover   h horizontal mover   D brittle   S spring
+##   ^ floor spikes     x ceiling spikes
+func _build_gimmicks() -> void:
+	var map: Array = def.get("rows", [])
+	if map.is_empty():
+		return
+	for y in range(map.size()):
+		var line: String = map[y]
+		for x in range(line.length()):
+			var ch := line[x]
+			if not (ch in ["m", "h", "D", "S", "^", "x"]):
+				continue
+			if x < 12:
+				# never put a hazard or a platform on top of the spawn corner
+				continue
+			var pos := Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
+			match ch:
+				"m":
+					var m: Node2D = MOVER_SCENE.instantiate()
+					m.position = pos
+					m.travel = Vector2(0, 96)
+					m.period = 3.2
+					m.phase = float(x % 7) / 7.0
+					add_child(m)
+				"h":
+					var h: Node2D = MOVER_SCENE.instantiate()
+					h.position = pos
+					h.travel = Vector2(112, 0)
+					h.period = 4.0
+					h.phase = float(y % 5) / 5.0
+					add_child(h)
+				"D":
+					var b: Node2D = BRITTLE_SCENE.instantiate()
+					b.position = pos
+					add_child(b)
+				"S":
+					var s: Node2D = SPRING_SCENE.instantiate()
+					s.position = pos
+					add_child(s)
+				"^", "x":
+					var k: Node2D = SPIKES_SCENE.instantiate()
+					k.position = pos
+					k.ceiling = ch == "x"
+					add_child(k)
 
 
 func _build_props() -> void:

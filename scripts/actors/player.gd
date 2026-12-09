@@ -475,7 +475,7 @@ func kill_by_pit() -> void:
 	if state == State.DEAD:
 		return
 	hp = 0
-	Game.hurt(maxi(1, Game.hp))
+	Game.die()
 	_die()
 
 

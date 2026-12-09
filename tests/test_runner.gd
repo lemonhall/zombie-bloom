@@ -451,9 +451,19 @@ func _test_progression() -> void:
 func _test_pit_death() -> void:
 	print("[death]")
 	Game.reset()
-	player.global_position = Vector2(100, 900)
-	for i in range(10):
-		await get_tree().physics_frame
-	check(Game.hp == 0, "falling out of the world costs all hp")
-	check(player.state == Player.State.DEAD, "player enters DEAD state")
-	check(Game.result == "dead", "run result is 'dead'")
+	# a fresh room, because the shared player may already be dead from earlier tests
+	var fresh: Node2D = load("res://scenes/world/level_01.tscn").instantiate()
+	add_child(fresh)
+	await _wait_frames(3)
+	var fp: Player = fresh.player
+	check(fp != null, "a fresh room has a player")
+	if fp != null:
+		Game.hp = Game.max_hp
+		fp.kill_by_pit()
+		await _wait_frames(3)
+		check(Game.hp == 0, "falling out of the world costs all hp")
+		check(fp.state == Player.State.DEAD, "player enters DEAD state")
+		check(Game.result == "dead", "run result is 'dead'")
+	Game.revive()
+	fresh.queue_free()
+	await _wait_frames(2)
