@@ -9,6 +9,9 @@ extends CanvasLayer
 @onready var ammo: Label = $Root/Ammo
 @onready var weapon: Label = $Root/Weapon
 @onready var sub_weapon: Label = $Root/SubWeapon
+@onready var toast_label: Label = $Root/Toast
+
+var _first_weapon := true
 @onready var hearts: Array[TextureRect] = [
 	$Root/Heart1, $Root/Heart2, $Root/Heart3, $Root/Heart4, $Root/Heart5,
 ]
@@ -60,10 +63,22 @@ func _on_hearts(n: int) -> void:
 
 func _on_weapon(id: String) -> void:
 	weapon.text = Weapons.label(id)
+	if _first_weapon:
+		_first_weapon = false
+		return
+	toast("EQUIPPED: " + Weapons.label(id))
 
 
 func _on_sub(id: String) -> void:
 	sub_weapon.text = "SUB: DAGGER" if id != "" else ""
+
+
+func toast(text: String) -> void:
+	toast_label.text = text
+	toast_label.modulate.a = 1.0
+	var t := create_tween()
+	t.tween_interval(1.1)
+	t.tween_property(toast_label, "modulate:a", 0.0, 0.5)
 
 
 func flash() -> void:

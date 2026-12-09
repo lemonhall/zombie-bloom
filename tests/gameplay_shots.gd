@@ -50,6 +50,27 @@ func _ready() -> void:
 	await _frames(6)
 	await _capture("shot_dagger")
 
+	# equip the sword and swing it so the weapon change is visible
+	Game.set_weapon("sword")
+	await _frames(4)
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	player._begin_attack()
+	await _frames(5)
+	await _capture("shot_sword")
+	await _frames(24)
+
+	# knife, for comparison
+	Game.set_weapon("knife")
+	await _frames(4)
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	player._begin_attack()
+	await _frames(4)
+	await _capture("shot_knife")
+
 	get_tree().quit()
 
 

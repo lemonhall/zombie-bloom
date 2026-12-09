@@ -50,6 +50,11 @@ const SPRITE_SCALE := 0.5
 const SPRITE_OFFSET_Y := -49.0
 const SLASH_TEX := preload("res://assets/hd/fx/slash.png")
 const DAGGER_SCENE := preload("res://scenes/combat/dagger.tscn")
+const WEAPON_ARC := {
+	"bat": Color(0.90, 0.97, 1.00),
+	"knife": Color(0.72, 0.90, 1.00),
+	"sword": Color(1.00, 0.90, 0.66),
+}
 
 @export var max_hp: int = 3
 
@@ -88,8 +93,9 @@ func _ready() -> void:
 	add_to_group("player")
 	hp = max_hp
 	body_shape.shape = body_shape.shape.duplicate()
-	sprite.sprite_frames = SpriteSheet.hero_frames()
+	sprite.sprite_frames = SpriteSheet.hero_frames(Game.weapon)
 	sprite.play("idle")
+	Game.weapon_changed.connect(_on_weapon_changed)
 	sprite.modulate = Color(1.02, 1.02, 1.04)
 	hitbox.monitoring = false
 	hitbox.monitorable = false
@@ -288,14 +294,38 @@ func _apply_weapon(cfg: Dictionary) -> void:
 	cfg["arc"] = float(cfg["arc"]) * float(w["reach"])
 
 
+func _on_weapon_changed(_id: String) -> void:
+	if sprite == null:
+		return
+	var anim := sprite.animation
+	sprite.sprite_frames = SpriteSheet.hero_frames(Game.weapon)
+	if sprite.sprite_frames.has_animation(anim):
+		sprite.play(anim)
+	else:
+		sprite.play("idle")
+
+
+## Short on-screen message; the HUD owns the label.
+func _toast(text: String) -> void:
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud and hud.has_method("toast"):
+		hud.toast(text)
+
+
 func _handle_sub() -> void:
 	if _sub_cd > 0.0:
 		return
-	if Game.sub == "" or Game.hearts <= 0:
-		return
 	if state == State.HURT or state == State.DEAD:
 		return
-	if not Input.is_action_just_pressed("sub"):
+	if not (Input.is_action_just_pressed("sub") or Input.is_action_pressed("sub")):
+		return
+	if Game.sub == "":
+		_sub_cd = 0.5
+		_toast("NO SUB WEAPON - BREAK A CANDLE")
+		return
+	if Game.hearts <= 0:
+		_sub_cd = 0.5
+		_toast("NEED HEARTS")
 		return
 	if not Game.spend_heart():
 		return
@@ -484,7 +514,8 @@ func _spawn_slash(cfg: Dictionary) -> void:
 	s.rotation = float(cfg.get("arc_rot", 0.0))
 	var base: float = float(cfg.get("arc", 0.34))
 	s.scale = Vector2(base * 0.85, base * 0.85)
-	s.modulate = Color(0.9, 0.97, 1.0, 0.0)
+	var tint: Color = WEAPON_ARC.get(Game.weapon, WEAPON_ARC["bat"])
+	s.modulate = Color(tint.r, tint.g, tint.b, 0.0)
 	add_child(s)
 	var tw := create_tween()
 	tw.tween_property(s, "modulate:a", 0.85, 0.04)

@@ -11,15 +11,23 @@ const ZOMBIE_DIR := "res://assets/hd/zombie"
 const ZOMBIE_WALK_FRAMES := 6
 
 
-static func hero_frames() -> SpriteFrames:
+static func hero_frames(weapon: String = "bat") -> SpriteFrames:
 	var idle: Texture2D = _tex(HERO_DIR + "/hero_idle.png")
+	var attack_frames: Array = _seq(HERO_DIR + "/hero_attack", 4, idle)
+	match weapon:
+		"sword":
+			idle = _tex(HERO_DIR + "/hero_sword_idle.png")
+			attack_frames = _seq(HERO_DIR + "/hero_sword_attack", 2, idle)
+		"knife":
+			idle = _tex(HERO_DIR + "/hero_knife_idle.png")
+			attack_frames = _seq(HERO_DIR + "/hero_knife_attack", 2, idle)
 	var sf := SpriteFrames.new()
 	_clear(sf)
 	_add(sf, "idle", _seq(HERO_DIR + "/hero_idle", 4, idle), 4.0, true)
 	_add(sf, "walk", _seq(HERO_DIR + "/hero_run", 6, idle), 11.0, true)
 	_add(sf, "jump", _seq(HERO_DIR + "/hero_jump", 3, idle), 8.0, false)
 	_add(sf, "fall", _seq(HERO_DIR + "/hero_fall", 3, idle), 8.0, false)
-	_add(sf, "attack", _seq(HERO_DIR + "/hero_attack", 4, idle), 16.0, false)
+	_add(sf, "attack", attack_frames, 16.0, false)
 	_add(sf, "kick", _seq(HERO_DIR + "/hero_kick", 2, idle), 12.0, false)
 	_add(sf, "crouch", _seq(HERO_DIR + "/hero_crouch", 2, idle), 6.0, false)
 	_add(sf, "sweep", _seq(HERO_DIR + "/hero_sweep", 2, idle), 12.0, false)
