@@ -17,6 +17,7 @@ var hp: int = START_HP
 var kills: int = 0
 var hearts: int = 0
 var weapon: String = "bat"
+var owned: Array[String] = ["bat"]
 var sub: String = ""
 var running: bool = true
 var result: String = ""
@@ -32,6 +33,7 @@ func _register_input() -> void:
 		"move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE, KEY_W, KEY_UP, KEY_Z],
 		"attack": [KEY_J, KEY_K, KEY_X],
+		"swap": [KEY_Q],
 		"sub": [KEY_L],
 		"crouch": [KEY_S, KEY_DOWN],
 		"restart": [KEY_R],
@@ -47,7 +49,7 @@ func _register_input() -> void:
 	# gamepad: d-pad + face buttons
 	var pad := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT,
 		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "sub": JOY_BUTTON_Y,
-		"crouch": JOY_BUTTON_DPAD_DOWN}
+		"crouch": JOY_BUTTON_DPAD_DOWN, "swap": JOY_BUTTON_LEFT_SHOULDER}
 	for action: String in pad:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
@@ -61,6 +63,7 @@ func reset() -> void:
 	kills = 0
 	hearts = 0
 	weapon = "bat"
+	owned = ["bat"]
 	sub = ""
 	running = true
 	result = ""
@@ -110,7 +113,24 @@ func spend_heart() -> bool:
 
 func set_weapon(id: String) -> void:
 	weapon = id
+	if not owned.has(id):
+		owned.append(id)
 	weapon_changed.emit(weapon)
+
+
+## Picking a weapon up equips it and adds it to the wheel.
+func add_weapon(id: String) -> void:
+	set_weapon(id)
+
+
+## Q cycles through every weapon picked up so far.
+func cycle_weapon() -> void:
+	if owned.size() <= 1:
+		return
+	var i := owned.find(weapon)
+	if i < 0:
+		i = 0
+	set_weapon(owned[(i + 1) % owned.size()])
 
 
 func set_sub(id: String) -> void:

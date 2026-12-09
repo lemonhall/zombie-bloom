@@ -37,6 +37,7 @@ func _run() -> void:
 	await _test_weapons()
 	await _test_dagger()
 	await _test_whip()
+	await _test_weapon_cycle()
 	await _test_pit_death()
 
 
@@ -309,6 +310,33 @@ func _test_whip() -> void:
 	check(whip_len > bat_len * 3.0, "whip hitbox is far longer than the bat's")
 	Game.set_weapon("bat")
 	await _wait_frames(4)
+
+
+func _test_weapon_cycle() -> void:
+	print("[weapon cycle]")
+	Game.add_weapon("knife")
+	Game.add_weapon("sword")
+	Game.add_weapon("whip")
+	Game.set_weapon("bat")
+	Game.cycle_weapon()
+	check(Game.weapon == "knife", "Q cycles to the next owned weapon (got %s)" % Game.weapon)
+	Game.cycle_weapon()
+	check(Game.weapon == "sword", "Q keeps cycling (got %s)" % Game.weapon)
+	Game.cycle_weapon()
+	Game.cycle_weapon()
+	check(Game.weapon == "bat", "Q wraps back to the bat (got %s)" % Game.weapon)
+	check(Game.owned.size() == 4, "all four weapons are owned (%d)" % Game.owned.size())
+
+	# non-attack states must come from the bare-handed set, or weapons would
+	# visibly be the bat again
+	var frames := SpriteSheet.hero_frames("sword")
+	var walk_tex: Texture2D = frames.get_frame_texture("walk", 0)
+	var atlas_path := ""
+	if walk_tex is AtlasTexture:
+		atlas_path = (walk_tex as AtlasTexture).atlas.resource_path
+	else:
+		atlas_path = walk_tex.resource_path
+	check(atlas_path.contains("bare_run"), "run frames are weapon-agnostic (%s)" % atlas_path)
 
 
 func _test_pit_death() -> void:

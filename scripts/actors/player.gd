@@ -90,6 +90,14 @@ var _atk_step := 0
 @onready var hit_shape: CollisionShape2D = $AttackHitbox/Shape
 @onready var dust: CPUParticles2D = $Dust
 @onready var shadow: Sprite2D = $Shadow
+@onready var weapon_sprite: Sprite2D = $WeaponSprite
+
+const WEAPON_TEX := {
+	"bat": preload("res://assets/hd/weapons/bat.png"),
+	"knife": preload("res://assets/hd/weapons/knife.png"),
+	"sword": preload("res://assets/hd/weapons/sword.png"),
+	"whip": preload("res://assets/hd/weapons/whip.png"),
+}
 
 
 func _ready() -> void:
@@ -103,6 +111,7 @@ func _ready() -> void:
 	hitbox.monitoring = false
 	hitbox.monitorable = false
 	hitbox.body_entered.connect(_on_hitbox_body)
+	_refresh_weapon_sprite()
 	_update_shadow()
 
 
@@ -118,6 +127,10 @@ func _physics_process(delta: float) -> void:
 	_handle_crouch()
 	_handle_attack(delta)
 	_handle_sub()
+
+	if Input.is_action_just_pressed("swap"):
+		Game.cycle_weapon()
+		Sfx.play_varied("pickup", 0.10, -4.0)
 
 	var axis := Input.get_axis("move_left", "move_right")
 	if state == State.HURT:
@@ -317,6 +330,29 @@ func _on_weapon_changed(_id: String) -> void:
 		sprite.play(anim)
 	else:
 		sprite.play("idle")
+	_refresh_weapon_sprite()
+
+
+func _refresh_weapon_sprite() -> void:
+	if weapon_sprite == null:
+		return
+	var tex: Texture2D = WEAPON_TEX.get(Game.weapon, WEAPON_TEX["bat"])
+	weapon_sprite.texture = tex
+	# grip is the top-centre pixel of the texture
+	weapon_sprite.offset = Vector2(-tex.get_width() * 0.5, 0.0)
+	weapon_sprite.scale = Vector2(0.5, 0.5)
+
+
+func _update_weapon_sprite() -> void:
+	if weapon_sprite == null:
+		return
+	# the attack frames already draw the weapon in hand
+	weapon_sprite.visible = sprite.animation != "attack" and state != State.DEAD
+	# carried at the back hip so it never covers her face or the swing arc
+	weapon_sprite.position = Vector2(-facing * 10.0, -38.0)
+	weapon_sprite.z_index = 1
+	var tilt := clampf(velocity.x / 1500.0, -0.22, 0.22)
+	weapon_sprite.rotation = tilt + (-0.18 if facing > 0 else 0.18)
 
 
 ## Short on-screen message; the HUD owns the label.
@@ -517,6 +553,7 @@ func _update_sprite_fx(delta: float) -> void:
 
 	sprite.scale = Vector2(SPRITE_SCALE * sx, SPRITE_SCALE * sy)
 	sprite.position = Vector2(0.0, SPRITE_OFFSET_Y + bob)
+	_update_weapon_sprite()
 
 	if state == State.DEAD:
 		return
@@ -526,8 +563,9 @@ func _update_sprite_fx(delta: float) -> void:
 
 func _spawn_lash() -> void:
 	var l: Sprite2D = LASH_SCENE.instantiate()
-	l.flip_h = facing > 0
-	l.position = Vector2(facing * 18.0, -46.0)
+	# texture runs handle(left) -> tip(right); mirror only when she faces left
+	l.flip_h = facing < 0
+	l.position = Vector2(facing * 16.0, -46.0)
 	add_child(l)
 
 

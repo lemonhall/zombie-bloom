@@ -12,7 +12,7 @@ const ZOMBIE_WALK_FRAMES := 6
 
 
 static func hero_frames(weapon: String = "bat") -> SpriteFrames:
-	var idle: Texture2D = _tex(HERO_DIR + "/hero_idle.png")
+	var idle: Texture2D = _tex(HERO_DIR + "/hero_bare_idle.png")
 	var attack_frames: Array = _seq(HERO_DIR + "/hero_attack", 4, idle)
 	match weapon:
 		"sword":
@@ -26,17 +26,19 @@ static func hero_frames(weapon: String = "bat") -> SpriteFrames:
 			attack_frames = _seq(HERO_DIR + "/hero_whip_attack", 2, idle)
 	var sf := SpriteFrames.new()
 	_clear(sf)
-	_add(sf, "idle", _seq(HERO_DIR + "/hero_idle", 4, idle), 4.0, true)
-	_add(sf, "walk", _seq(HERO_DIR + "/hero_run", 6, idle), 11.0, true)
-	_add(sf, "jump", _seq(HERO_DIR + "/hero_jump", 3, idle), 8.0, false)
-	_add(sf, "fall", _seq(HERO_DIR + "/hero_fall", 3, idle), 8.0, false)
+	# Non-attack states use the bare-handed poses; the held weapon is drawn as a
+	# separate sprite, so every weapon looks right in every pose.
+	_add(sf, "idle", _seq(HERO_DIR + "/hero_bare_idle", 2, idle), 4.0, true)
+	_add(sf, "walk", _seq(HERO_DIR + "/bare_run", 2, idle), 11.0, true)
+	_add(sf, "jump", _seq(HERO_DIR + "/bare_jump", 2, idle), 8.0, false)
+	_add(sf, "fall", _seq(HERO_DIR + "/bare_fall", 2, idle), 8.0, false)
 	_add(sf, "attack", attack_frames, 16.0, false)
-	_add(sf, "kick", _seq(HERO_DIR + "/hero_kick", 2, idle), 12.0, false)
-	_add(sf, "crouch", _seq(HERO_DIR + "/hero_crouch", 2, idle), 6.0, false)
-	_add(sf, "sweep", _seq(HERO_DIR + "/hero_sweep", 2, idle), 12.0, false)
+	_add(sf, "kick", _seq(HERO_DIR + "/bare_kick", 2, idle), 12.0, false)
+	_add(sf, "crouch", _seq(HERO_DIR + "/bare_crouch", 2, idle), 6.0, false)
+	_add(sf, "sweep", _seq(HERO_DIR + "/bare_sweep", 2, idle), 12.0, false)
 	_add(sf, "throw", _seq(HERO_DIR + "/hero_throw", 2, idle), 10.0, false)
-	_add(sf, "hurt", _seq(HERO_DIR + "/hero_hurt", 2, idle), 6.0, false)
-	_add(sf, "dead", _seq(HERO_DIR + "/hero_dead", 2, idle), 4.0, false)
+	_add(sf, "hurt", _seq(HERO_DIR + "/bare_hurt", 2, idle), 6.0, false)
+	_add(sf, "dead", _seq(HERO_DIR + "/bare_hurt", 2, idle), 4.0, false)
 	return sf
 
 

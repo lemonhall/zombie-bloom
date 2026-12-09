@@ -63,5 +63,5 @@ func _apply() -> void:
 			Sfx.play_varied("pickup", 0.02)
 		_:
 			if Weapons.DATA.has(kind):
-				Game.set_weapon(kind)
+				Game.add_weapon(kind)
 				Sfx.play_varied("pickup", 0.0)

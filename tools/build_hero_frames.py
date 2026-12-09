@@ -40,6 +40,14 @@ SOURCES = [
     ("hero_whip_attack", "hero_whip_attack_00", 1.00),
     ("hero_throw", "hero_throw_00", 1.00),
     ("hero_bare_idle", "hero_bare_idle", 1.00),
+    ("bare_run_a", "bare_run_00", 1.00),
+    ("bare_run_b", "bare_run_01", 1.00),
+    ("bare_jump", "bare_jump_00", 0.98),
+    ("bare_fall", "bare_fall_00", 1.00),
+    ("bare_hurt", "bare_hurt_00", 1.00),
+    ("bare_kick", "bare_kick_00", 0.95),
+    ("bare_crouch", "bare_crouch_00", 0.85),
+    ("bare_sweep", "bare_sweep_00", 0.85),
 ]
 
 

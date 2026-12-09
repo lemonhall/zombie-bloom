@@ -95,6 +95,24 @@ func _ready() -> void:
 	Input.action_release("sub")
 	await _frames(2)
 	await _capture("shot_throw")
+	await _frames(30)
+
+	# running while carrying the sword: no more bat in the run frames
+	Game.set_weapon("sword")
+	Input.action_press("move_right")
+	await _frames(16)
+	await _capture("shot_sword_run")
+	Input.action_release("move_right")
+	await _frames(10)
+
+	# whip lash, checking the crack sits at the far tip
+	Game.set_weapon("whip")
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	player._begin_attack()
+	await _frames(9)
+	await _capture("shot_whip2")
 
 	get_tree().quit()
 

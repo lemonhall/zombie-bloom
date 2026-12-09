@@ -1,0 +1,8 @@
+{
+  "model": "openai/gpt-image-2.5-sunburst",
+  "prompt": "Character pose: an 18-year-old survivor girl crouching very low and sweeping one leg out forward in a fast low kick, torso twisted, one hand planted on the ground behind her for support, other arm out, BOTH HANDS EMPTY with no weapon and no prop, hair whipping with the motion, facing left, fierce expression. Same character: short black bob haircut with one magenta streak, sharp amber eyes, off-white cropped hoodie with torn hem, black pleated mini skirt, thigh-high black socks, chunky combat boots, fingerless gloves. Empty hands. Full body head to feet, centered, isolated on a fully transparent background, no ground shadow, no floor, no text, no border. Anime cel-shaded style, clean thick dark outline, flat two-tone shading, readable silhouette for a 2D platformer.",
+  "size": "1024x1024",
+  "n": 1,
+  "output_format": "png",
+  "background": "transparent"
+}
