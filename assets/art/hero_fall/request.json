@@ -1,0 +1,8 @@
+{
+  "model": "openai/gpt-image-2.5-sunburst",
+  "prompt": "Character pose: an 18-year-old survivor girl falling downward through the air, both legs extended and slightly apart, arms out to the sides for balance, hoodie and skirt lifted by the fall, bat held in her right hand pointing down, facing left, alert expression. Same character: short black bob haircut with one magenta streak, sharp amber eyes, off-white cropped hoodie with torn hem, black pleated mini skirt, thigh-high black socks, chunky combat boots, fingerless gloves. Full body head to feet, centered, isolated on a fully transparent background, no ground shadow, no floor, no text, no border. Anime cel-shaded style, clean thick dark outline, flat two-tone shading, readable silhouette for a 2D platformer.",
+  "size": "1024x1024",
+  "n": 1,
+  "output_format": "png",
+  "background": "transparent"
+}

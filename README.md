@@ -2,7 +2,8 @@
 
 球棒少女 × 暗影僵尸的 2D 横版动作平台跳跃。Godot 4.7.2，640×360，Windows。
 
-![M0](docs/m0-screenshot.png)
+![run](docs/m0-run.png)
+![hit](docs/m0-hit.png)
 
 ## 运行
 
@@ -35,8 +36,10 @@ E:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --path E:
 <引擎> --headless --fixed-fps 60 --path . res://tests/traversal_probe.tscn
 ```
 
-## 资源
+## 资源与动作
 
-- 主角：OFOX 生成立绘（idle / run / jump / attack 四姿势），`assets/art/` 存原图，`tools/build_hero_frames.py` 生成游戏用图。
+- 主角：OFOX 生成立绘，7 个姿势（idle / run×2 / jump / fall / hurt / attack），`assets/art/` 存原图，`tools/build_hero_frames.py` 生成游戏用图。
+- 二段运动：跑动起伏、空中拉伸、落地挤压、速度倾斜、跑速联动帧率。
+- 挥击有弧光，死亡是倒地旋转 + 渐隐。
 - 僵尸与环境：程序化生成，`tools/build_hd_assets.py`。
 - 素材授权：Ninja Adventure 的音效为 CC0。

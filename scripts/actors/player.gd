@@ -28,6 +28,10 @@ const HURT_TIME := 0.22
 const KNOCKBACK := Vector2(330.0, -310.0)
 const ATTACK_DAMAGE := 2
 
+const SPRITE_SCALE := 0.5
+const SPRITE_OFFSET_Y := -49.0
+const SLASH_TEX := preload("res://assets/hd/fx/slash.png")
+
 @export var max_hp: int = 3
 
 var state: State = State.IDLE
@@ -40,6 +44,8 @@ var invuln := 0.0
 var hurt_t := 0.0
 var hp: int = 3
 var _hit_ids: Dictionary = {}
+var _t := 0.0
+var _squash := 0.0
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var body_shape: CollisionShape2D = $Body
@@ -54,7 +60,7 @@ func _ready() -> void:
 	hp = max_hp
 	sprite.sprite_frames = SpriteSheet.hero_frames()
 	sprite.play("idle")
-	sprite.modulate = Color(1.10, 1.10, 1.12)
+	sprite.modulate = Color(1.02, 1.02, 1.04)
 	hitbox.monitoring = false
 	hitbox.monitorable = false
 	hitbox.body_entered.connect(_on_hitbox_body)
@@ -95,6 +101,7 @@ func _physics_process(delta: float) -> void:
 	_animate(axis)
 	_blink()
 	_update_shadow()
+	_update_sprite_fx(delta)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -166,6 +173,7 @@ func _begin_attack() -> void:
 	hitbox.position = Vector2(facing * 28.0, -40.0)
 	sprite.play("attack")
 	Sfx.play_varied("swing", 0.15)
+	_spawn_slash()
 	# small forward lunge
 	velocity.x = facing * ATTACK_LUNGE
 
@@ -222,7 +230,9 @@ func _die() -> void:
 	Sfx.play("game_over", 1.0, -4.0)
 	died.emit()
 	var t := create_tween()
-	t.tween_property(sprite, "modulate", Color(1, 1, 1, 0), 0.9).set_delay(0.3)
+	t.parallel().tween_property(sprite, "rotation", 1.45, 0.45)
+	t.parallel().tween_property(sprite, "position:y", SPRITE_OFFSET_Y + 26.0, 0.45)
+	t.tween_property(sprite, "modulate", Color(1, 1, 1, 0), 0.7).set_delay(0.35)
 
 
 func kill_by_pit() -> void:
@@ -239,6 +249,7 @@ func _post_move() -> void:
 	if is_on_floor():
 		if state == State.JUMP or state == State.FALL:
 			state = State.IDLE
+			_squash = 1.0
 			dust.restart()
 			dust.emitting = true
 	else:
@@ -281,3 +292,53 @@ func _blink() -> void:
 func _update_shadow() -> void:
 	shadow.position.y = -1.0
 	shadow.modulate.a = 0.55 if is_on_floor() else 0.25
+
+
+## Secondary motion on top of the pose frames: run bob, air stretch, landing
+## squash, velocity lean. This is what keeps a 2-frame run from reading as a
+## slide.
+func _update_sprite_fx(delta: float) -> void:
+	_t += delta
+	_squash = maxf(_squash - delta * 7.0, 0.0)
+
+	var sx := 1.0
+	var sy := 1.0
+	var bob := 0.0
+
+	if state == State.RUN and is_on_floor():
+		bob = sin(_t * 22.0) * 1.6
+		sprite.speed_scale = clampf(absf(velocity.x) / WALK_SPEED, 0.7, 1.25)
+	elif state == State.JUMP and velocity.y < -80.0:
+		sy = 1.05
+		sx = 0.97
+	elif state == State.FALL:
+		sy = 1.03
+		sx = 0.99
+
+	if _squash > 0.0:
+		sy *= 1.0 - 0.16 * _squash
+		sx *= 1.0 + 0.12 * _squash
+
+	sprite.scale = Vector2(SPRITE_SCALE * sx, SPRITE_SCALE * sy)
+	sprite.position = Vector2(0.0, SPRITE_OFFSET_Y + bob)
+
+	if state == State.DEAD:
+		return
+	var lean := clampf(velocity.x / 2600.0, -0.12, 0.12)
+	sprite.rotation = lean * (1.0 if is_on_floor() else 1.7)
+
+
+func _spawn_slash() -> void:
+	var s := Sprite2D.new()
+	s.texture = SLASH_TEX
+	s.position = Vector2(facing * 42.0, -48.0)
+	s.z_index = 2
+	s.flip_h = facing > 0
+	s.scale = Vector2(0.30, 0.30)
+	s.modulate = Color(0.9, 0.97, 1.0, 0.0)
+	add_child(s)
+	var tw := create_tween()
+	tw.tween_property(s, "modulate:a", 0.85, 0.04)
+	tw.parallel().tween_property(s, "scale", Vector2(0.50, 0.50), 0.16)
+	tw.tween_property(s, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(s.queue_free)

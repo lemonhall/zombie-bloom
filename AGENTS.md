@@ -42,6 +42,9 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 ## 美术管线
 
 - 主角是 **OFOX 出图的动漫立绘**（透明底），`tools/build_hero_frames.py` 把各姿势裁切、按同一缩放比缩到 176px 高、**底边对齐**装进 220×200 画布。
+- 现有姿势：`hero_idle`、`hero_run_00/01`（正步/反步）、`hero_jump_00`、`hero_fall_00`、`hero_hurt_00`、`hero_attack_00`。加新姿势 = 出图 → 在 `SOURCES` 里加一行 → 重跑脚本。
+- 二段运动在 `player.gd::_update_sprite_fx`：跑动起伏、空中拉伸、落地挤压、按速度倾斜。
+- 挥击弧光由 `tools/build_slash.py` 生成，运行时实例化并淡出。
 - 僵尸是 **程序化剪影**：`tools/build_hd_assets.py` 用关节角度算姿态，画胶囊体 + 月光蓝描边 + 红眼，3 种体型 × 6 帧。
 - 地形/招牌/视差背景同样由 `build_hd_assets.py` 生成，夜间冷色调，32px 格子。
 - 出图脚本：`C:\Users\lemon\.codex\skills\ofox-imagegen\scripts\generate.py`，key 在**机器级环境变量** `OFOX_IMG_API_KEY`（不在用户环境里，Python 里从 HKLM 读）。
@@ -63,6 +66,6 @@ M0 已过：一条 140 格关卡可跑跳砍通关，20 只僵尸，死亡重开
 
 ## 待办
 
-- 主角奔跑/跳跃只有单帧姿势，动作不够顺（下一步：i2i 补 2–3 帧，或做分层骨骼）
+- 跑步只有 2 帧，下一步做分层骨骼（头/躯干/持棒臂/腿）让四肢真的摆动
 - 场景只有一条街，缺少可交互物件
 - 音效是素材包里的，未做混音

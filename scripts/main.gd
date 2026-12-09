@@ -29,23 +29,29 @@ func _on_run_end(result: String) -> void:
 		get_tree().reload_current_scene()
 
 
-## Drives a short scripted run so a headless-ish windowed launch can be
-## screenshotted with real gameplay on screen.
+## Drives a short scripted run so a windowed launch can be screenshotted with
+## real gameplay on screen: one while running, one on the swing.
 func _shot_run() -> void:
 	await get_tree().create_timer(0.4).timeout
 	Input.action_press("move_right")
-	await get_tree().create_timer(1.9).timeout
+	await get_tree().create_timer(1.35).timeout
+	await _capture("shot_run")
+	await get_tree().create_timer(0.45).timeout
 	Input.action_release("move_right")
-	await get_tree().create_timer(0.15).timeout
+	await get_tree().create_timer(0.12).timeout
 	Input.action_press("jump")
 	await get_tree().create_timer(0.1).timeout
 	Input.action_release("jump")
-	await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(0.3).timeout
 	Input.action_press("attack")
-	await get_tree().create_timer(0.08).timeout
+	await get_tree().create_timer(0.07).timeout
 	Input.action_release("attack")
-	await get_tree().create_timer(0.12).timeout
+	await get_tree().create_timer(0.05).timeout
+	await _capture("shot_attack")
+	get_tree().quit()
+
+
+func _capture(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	img.save_png("res://.preview/shot.png")
-	get_tree().quit()
+	img.save_png("res://.preview/%s.png" % name)

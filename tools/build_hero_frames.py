@@ -24,7 +24,10 @@ POSES = [
 SOURCES = [
     ("hero_b", "hero_idle", 1.00),
     ("hero_run", "hero_run_00", 1.06),
+    ("hero_run_b", "hero_run_01", 1.06),
     ("hero_jump", "hero_jump_00", 1.10),
+    ("hero_fall", "hero_fall_00", 1.10),
+    ("hero_hurt", "hero_hurt_00", 1.06),
     ("hero_attack", "hero_attack_00", 1.02),
 ]
 
