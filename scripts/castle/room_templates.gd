@@ -161,6 +161,7 @@ static func build(room: Dictionary, entry: String) -> Dictionary:
 		rows = _shape_rows(shape, int(prof["width"]), rows_n, floor_row)
 	else:
 		rows = _compose(id, zone, kind, int(prof["width"]), rows_n, floor_row)
+	_soften_pits(rows, floor_row)
 	_stamp(rows, String(room["theme"]), kind, zone, floor_row, room)
 	if links.has("up") or links.has("down"):
 		_shaft(rows, floor_row)
@@ -723,3 +724,20 @@ static func _ramp(rows: Array, x: int, floor_row: int, rising_right: bool) -> vo
 	_put(rows, floor_row - 1, x, up)
 	_put(rows, floor_row - 2, x + (1 if rising_right else -1), up)
 	_put(rows, floor_row - 1, x + (1 if rising_right else -1), down)
+## Interior pits must be recoverable: no hole inside a room may drop her out of
+## the world. A pit is two tiles of drop, a floor underneath and spikes on that
+## floor, so a fall costs one hit and a jump gets her out.
+static func _soften_pits(rows: Array, floor_row: int) -> void:
+	var bottom := floor_row + 2
+	if bottom < 2 or bottom >= rows.size():
+		return
+	var w: int = rows[floor_row].length()
+	var original: String = rows[floor_row]
+	for x in range(1, w - 1):
+		if original[x] == "#":
+			continue
+		_put(rows, floor_row, x, ".")
+		_put(rows, floor_row + 1, x, ".")
+		_put(rows, bottom, x, "#")
+		for y in range(bottom + 1, rows.size()):
+			_put(rows, y, x, "#")
