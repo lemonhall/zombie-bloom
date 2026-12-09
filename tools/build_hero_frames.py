@@ -36,6 +36,10 @@ SOURCES = [
     ("hero_sword_attack", "hero_sword_attack_00", 0.98),
     ("hero_knife_idle", "hero_knife_idle", 1.00),
     ("hero_knife_attack", "hero_knife_attack_00", 0.95),
+    ("hero_whip_idle", "hero_whip_idle", 1.00),
+    ("hero_whip_attack", "hero_whip_attack_00", 1.00),
+    ("hero_throw", "hero_throw_00", 1.00),
+    ("hero_bare_idle", "hero_bare_idle", 1.00),
 ]
 
 

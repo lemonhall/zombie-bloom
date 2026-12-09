@@ -1,0 +1,8 @@
+{
+  "model": "openai/gpt-image-2.5-sunburst",
+  "prompt": "Character pose: an 18-year-old survivor girl cracking a whip, right arm swung forward and across, torso twisted hard, weight on the front leg, left arm thrown back, hand empty of the whip lash which is not drawn, facing left, fierce expression. Same character: short black bob haircut with one magenta streak, sharp amber eyes, off-white cropped hoodie with torn hem, black pleated mini skirt, thigh-high black socks, chunky combat boots, fingerless gloves. Only a short leather whip handle is visible in her right hand, no long lash in the image. Full body head to feet, centered, isolated on a fully transparent background, no ground shadow, no floor, no text, no border. Anime cel-shaded style, clean thick dark outline, flat two-tone shading, dynamic action pose, readable silhouette for a 2D platformer.",
+  "size": "1024x1024",
+  "n": 1,
+  "output_format": "png",
+  "background": "transparent"
+}

@@ -32,6 +32,7 @@ const CANDLES := [
 	{"x": 79, "drop": "potion"},
 	{"x": 92, "drop": "heart"},
 	{"x": 100, "drop": "heart"},
+	{"x": 95, "drop": "whip"},
 	{"x": 111, "drop": "sword"},
 	{"x": 121, "drop": "heart"},
 	{"x": 124, "drop": "heart"},

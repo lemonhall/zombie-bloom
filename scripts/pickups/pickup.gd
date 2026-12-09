@@ -12,6 +12,7 @@ const TEX := {
 	"bat": preload("res://assets/hd/items/pickup_bat.png"),
 	"knife": preload("res://assets/hd/items/pickup_knife.png"),
 	"sword": preload("res://assets/hd/items/pickup_sword.png"),
+	"whip": preload("res://assets/hd/items/pickup_whip.png"),
 }
 
 var _t := 0.0

@@ -21,6 +21,9 @@ static func hero_frames(weapon: String = "bat") -> SpriteFrames:
 		"knife":
 			idle = _tex(HERO_DIR + "/hero_knife_idle.png")
 			attack_frames = _seq(HERO_DIR + "/hero_knife_attack", 2, idle)
+		"whip":
+			idle = _tex(HERO_DIR + "/hero_whip_idle.png")
+			attack_frames = _seq(HERO_DIR + "/hero_whip_attack", 2, idle)
 	var sf := SpriteFrames.new()
 	_clear(sf)
 	_add(sf, "idle", _seq(HERO_DIR + "/hero_idle", 4, idle), 4.0, true)
@@ -31,6 +34,7 @@ static func hero_frames(weapon: String = "bat") -> SpriteFrames:
 	_add(sf, "kick", _seq(HERO_DIR + "/hero_kick", 2, idle), 12.0, false)
 	_add(sf, "crouch", _seq(HERO_DIR + "/hero_crouch", 2, idle), 6.0, false)
 	_add(sf, "sweep", _seq(HERO_DIR + "/hero_sweep", 2, idle), 12.0, false)
+	_add(sf, "throw", _seq(HERO_DIR + "/hero_throw", 2, idle), 10.0, false)
 	_add(sf, "hurt", _seq(HERO_DIR + "/hero_hurt", 2, idle), 6.0, false)
 	_add(sf, "dead", _seq(HERO_DIR + "/hero_dead", 2, idle), 4.0, false)
 	return sf

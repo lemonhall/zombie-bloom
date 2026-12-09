@@ -70,6 +70,31 @@ func _ready() -> void:
 	player._begin_attack()
 	await _frames(4)
 	await _capture("shot_knife")
+	await _frames(24)
+
+	# whip
+	Game.set_weapon("whip")
+	await _frames(6)
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	player._begin_attack()
+	await _frames(6)
+	await _capture("shot_whip")
+	await _frames(30)
+
+	# throwing the dagger (pose)
+	Game.set_weapon("bat")
+	Game.set_sub("dagger")
+	Game.add_hearts(3)
+	await _frames(6)
+	player.facing = 1
+	player._sub_cd = 0.0
+	Input.action_press("sub")
+	await _frames(3)
+	Input.action_release("sub")
+	await _frames(2)
+	await _capture("shot_throw")
 
 	get_tree().quit()
 

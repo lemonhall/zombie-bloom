@@ -50,6 +50,7 @@ const SPRITE_SCALE := 0.5
 const SPRITE_OFFSET_Y := -49.0
 const SLASH_TEX := preload("res://assets/hd/fx/slash.png")
 const DAGGER_SCENE := preload("res://scenes/combat/dagger.tscn")
+const LASH_SCENE := preload("res://scenes/combat/whip_lash.tscn")
 const WEAPON_ARC := {
 	"bat": Color(0.90, 0.97, 1.00),
 	"knife": Color(0.72, 0.90, 1.00),
@@ -77,6 +78,8 @@ var _combo_window := 0.0
 var _attack_t := 0.0
 var _attack_cd := 0.0
 var _sub_cd := 0.0
+var _throw_t := 0.0
+var _hit_off := 28.0
 var _cfg: Dictionary = {}
 var _sweep := false
 var _atk_step := 0
@@ -141,6 +144,7 @@ func _tick_timers(delta: float) -> void:
 	invuln = maxf(invuln - delta, 0.0)
 	_attack_cd = maxf(_attack_cd - delta, 0.0)
 	_sub_cd = maxf(_sub_cd - delta, 0.0)
+	_throw_t = maxf(_throw_t - delta, 0.0)
 	_spin_t = maxf(_spin_t - delta, 0.0)
 	if _combo_window > 0.0:
 		_combo_window -= delta
@@ -230,7 +234,7 @@ func _handle_attack(delta: float) -> void:
 
 	_attack_t += delta
 	if _attack_t >= float(_cfg["from"]) and _attack_t <= float(_cfg["to"]):
-		hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
+		hitbox.position = Vector2(facing * _hit_off, float(_cfg["hit_y"]))
 		_attack_query()
 	if _attack_t >= float(_cfg["time"]):
 		state = State.FALL if not is_on_floor() else State.IDLE
@@ -269,11 +273,21 @@ func _begin_attack() -> void:
 	state = State.ATTACK
 	_attack_t = 0.0
 	_hit_ids.clear()
-	hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
+	var w: Dictionary = Weapons.get_weapon(Game.weapon)
+	var sh := hit_shape.shape as RectangleShape2D
+	if sh:
+		sh.size = Vector2(float(w["hit_len"]), float(w["hit_h"]))
+	_hit_off = float(w["hit_off"])
+	hitbox.position = Vector2(facing * _hit_off, float(_cfg["hit_y"]))
 	sprite.play(String(_cfg["anim"]))
-	_spawn_slash(_cfg)
+	if Game.weapon == "whip":
+		_spawn_lash()
+	else:
+		_spawn_slash(_cfg)
 	if _sweep:
 		Sfx.play_varied("sweep", 0.12)
+	elif Game.weapon == "whip":
+		Sfx.play_varied("swing_heavy", 0.06)
 	elif _atk_step == 2:
 		Sfx.play_varied("swing_heavy", 0.08)
 	else:
@@ -334,6 +348,7 @@ func _handle_sub() -> void:
 	d.global_position = global_position + Vector2(facing * 24.0, -44.0)
 	get_parent().add_child(d)
 	_sub_cd = 0.34
+	_throw_t = 0.26
 	Sfx.play_varied("swing", 0.05, -2.0)
 
 
@@ -425,6 +440,11 @@ func _post_move() -> void:
 
 
 func _animate(axis: float) -> void:
+	# a throw briefly overrides the locomotion pose without touching the state
+	if _throw_t > 0.0 and state != State.ATTACK and state != State.HURT and state != State.DEAD:
+		_play_if_not("throw")
+		sprite.flip_h = facing > 0
+		return
 	match state:
 		State.DEAD:
 			_play_if_not("dead")
@@ -502,6 +522,13 @@ func _update_sprite_fx(delta: float) -> void:
 		return
 	var lean := clampf(velocity.x / 2600.0, -0.12, 0.12)
 	sprite.rotation = lean * (1.0 if is_on_floor() else 1.7)
+
+
+func _spawn_lash() -> void:
+	var l: Sprite2D = LASH_SCENE.instantiate()
+	l.flip_h = facing > 0
+	l.position = Vector2(facing * 18.0, -46.0)
+	add_child(l)
 
 
 func _spawn_slash(cfg: Dictionary) -> void:

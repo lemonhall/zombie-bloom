@@ -36,6 +36,7 @@ func _run() -> void:
 	await _test_candle()
 	await _test_weapons()
 	await _test_dagger()
+	await _test_whip()
 	await _test_pit_death()
 
 
@@ -278,6 +279,36 @@ func _test_dagger() -> void:
 		var hp_before := z.hp
 		await _wait_frames(24)
 		check(z.hp < hp_before, "dagger damages the zombie (%d -> %d)" % [hp_before, z.hp])
+
+
+func _test_whip() -> void:
+	print("[whip]")
+	var z: Zombie = null
+	for n in get_tree().get_nodes_in_group("zombies"):
+		if n.state != Zombie.State.DEAD:
+			z = n
+			break
+	if z == null:
+		check(false, "needs a zombie for the whip test")
+		return
+	player.global_position = Vector2(2200, 512)
+	player.facing = 1
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	Game.set_weapon("whip")
+	z.global_position = player.global_position + Vector2(110, 0)
+	z.set_physics_process(false)
+	var hp_before := z.hp
+	await _wait_frames(2)
+	player._begin_attack()
+	await _wait_frames(20)
+	check(z.hp < hp_before, "whip reaches a zombie 110 px away (%d -> %d)" % [hp_before, z.hp])
+	var whip_len := float(Weapons.get_weapon("whip")["hit_len"])
+	var bat_len := float(Weapons.get_weapon("bat")["hit_len"])
+	check(whip_len > bat_len * 3.0, "whip hitbox is far longer than the bat's")
+	Game.set_weapon("bat")
+	await _wait_frames(4)
 
 
 func _test_pit_death() -> void:

@@ -1,0 +1,13 @@
+{
+  "format": "PNG",
+  "mode": "RGBA",
+  "size": [
+    1024,
+    1024
+  ],
+  "sha256": "d51a636e960c604ee70ab9900734f678c08ad611c554639f6f75a907722e5dd5",
+  "transparent_pixels": 833085,
+  "partial_alpha_pixels": 215491,
+  "opaque_pixels": 0,
+  "native_transparency": true
+}
