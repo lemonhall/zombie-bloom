@@ -58,6 +58,7 @@ var _spawns: Array = []
 var _candles: Array = []
 var _leaving := false
 var _hatch_x := -1.0
+var _floor_row := 13
 var _grace := 0.45
 
 
@@ -73,6 +74,7 @@ func _ready() -> void:
 	else:
 		cols = int(def.get("width", 60))
 		rows = (def["rows"] as Array).size()
+		_floor_row = int(def.get("floor_row", CastleData.GROUND_ROW))
 		_build_from_def()
 
 
@@ -193,7 +195,7 @@ func _build_setpiece() -> void:
 	var x := int(room_w * 0.42)
 	var scale_up := 1.7
 	s.scale = Vector2(scale_up, scale_up)
-	s.position = Vector2(x, CastleData.GROUND_ROW * TILE - tex.get_height() * scale_up)
+	s.position = Vector2(x, _floor_row * TILE - tex.get_height() * scale_up)
 	s.z_index = -1
 	add_child(s)
 
@@ -430,7 +432,7 @@ func _spawn_player_def() -> void:
 		player.facing = 1
 	elif entry == "up":
 		# arrived from the floor below: start at the bottom of the shaft
-		_spawn_player_at(shaft_x, 12)
+		_spawn_player_at(shaft_x, _floor_row - 2)
 	elif entry == "down":
 		# arrived from above: a few tiles down, clear of the up-door
 		_spawn_player_at(shaft_x, 5)
@@ -483,7 +485,7 @@ func _build_doors() -> void:
 			var hatch := ColorRect.new()
 			hatch.color = Color(0.30, 0.48, 0.85, 0.22)
 			hatch.size = Vector2(26, 8)
-			hatch.position = Vector2(_hatch_x - 13, CastleData.GROUND_ROW * TILE - 4)
+			hatch.position = Vector2(_hatch_x - 13, _floor_row * TILE - 4)
 			hatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(hatch)
 			continue
@@ -497,7 +499,7 @@ func _build_doors() -> void:
 			_:
 				var dir := -1 if side == "right" else 1
 				var x := _floor_col(CastleData.door_x(def, side), dir)
-				d.position = Vector2(x * TILE + TILE * 0.5, CastleData.door_row(def) * TILE)
+				d.position = Vector2(x * TILE + TILE * 0.5, _floor_row * TILE)
 		add_child(d)
 		d.entered.connect(_on_door_entered.bind(side))
 

@@ -17,7 +17,7 @@ const MAX_HEARTS := 99
 var hp: int = START_HP
 var max_hp: int = 5
 var level: int = 1
-var exp: int = 0
+var exp: int = 22
 var kills: int = 0
 var hearts: int = 0
 var weapon: String = "bat"
@@ -69,7 +69,7 @@ func reset() -> void:
 	hp = START_HP
 	max_hp = 5
 	level = 1
-	exp = 0
+	exp = exp_total(1)
 	kills = 0
 	hearts = 0
 	weapon = "bat"

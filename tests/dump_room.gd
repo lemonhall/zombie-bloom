@@ -1,15 +1,16 @@
 extends SceneTree
-## Dump a room's floor row against the spawn/door columns, to catch spawns that
-## stand over a pit.
+## Dump a room's left edge and floor line, to see why she cannot walk left.
 
 func _init() -> void:
-	for id in ["stair", "vault", "hall"]:
-		var d: Dictionary = CastleData.room_def(id, "right")
-		var rows: Array = d["rows"]
-		var floor_row: String = rows[CastleData.GROUND_ROW]
-		var w := floor_row.length()
-		print(id, " width=", w, " spawn_right_x=", w - 6, " spawn_left_x=", 6)
-		print("  floor: ", floor_row)
-		print("  at spawn_right: ", floor_row[w - 6] if w - 6 < w else "?")
-		print("  at spawn_left:  ", floor_row[6] if 6 < w else "?")
+	var id := "r0608"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--room="):
+			id = a.split("=")[1]
+	var meta := CastleMap.by_id(id)
+	var d := RoomTemplates.build(meta, "right")
+	print("room ", id, " links=", meta["links"], " floor_row=", d["floor_row"], " rows=", (d["rows"] as Array).size())
+	var rows: Array = d["rows"]
+	for y in range(rows.size()):
+		print("%2d |%s" % [y, String(rows[y]).substr(0, 34)])
+	print("doors=", d["doors"])
 	quit()

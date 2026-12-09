@@ -1,30 +1,36 @@
 class_name RoomTemplates
 extends RefCounted
-## Rooms are WIDE (110-140 tiles, about four screens) and built from hand-designed
-## segments, not from one reused ASCII block: a room picks a segment sequence from
-## its id, so two rooms of the same theme still look different.
+## Rooms differ by STRUCTURE, not just props.
+##
+## Every castle floor has its own profile: height, floor line and a segment
+## vocabulary that only that floor uses. The tower is tall and vertical, the
+## crypt is low and cramped, the abyss is one wide chasm after another.
 ##
 ## legend  #  floor   =  one-way ledge   B  masonry   P  start
 ##         z/r/b enemies   c/q/w candles   C save coffin   A altar
 ##         | pillar  T torch  N window  H chandelier
+##         m/h moving platform (vertical/horizontal)   D brittle
+##         S spring   ^ floor spikes   x ceiling spikes
 
-const ROWS := 16
-const FLOOR_ROW := 13
 const SHAFT_X := 5
 
-## every segment is 16 rows tall; widths differ on purpose
-const SEGMENTS := ["flat", "pit", "ledge", "stair", "pillar", "plaza", "niche", "bridge"]
-
-const ZONE_SEGMENTS := {
-	"tower": ["stair", "ledge", "pit", "pillar", "flat", "bridge"],
-	"upper": ["pillar", "ledge", "flat", "plaza", "pit", "niche"],
-	"ground": ["flat", "plaza", "pillar", "pit", "niche", "ledge"],
-	"crypt": ["pit", "niche", "flat", "ledge", "bridge", "pillar"],
-	"abyss": ["plaza", "bridge", "pit", "pillar", "flat", "stair"],
+const PROFILE := {
+	"tower":  {"width": 180, "rows": 24, "floor": 21},
+	"upper":  {"width": 220, "rows": 20, "floor": 17},
+	"ground": {"width": 200, "rows": 16, "floor": 13},
+	"crypt":  {"width": 170, "rows": 12, "floor": 9},
+	"abyss":  {"width": 160, "rows": 14, "floor": 11},
 }
 
-## 8 to 12 screens: one screen is 20 tiles, so a room is 160-240 tiles wide.
-const ZONE_WIDTH := {"tower": 180, "upper": 220, "ground": 200, "crypt": 170, "abyss": 160}
+## Segment vocabulary per floor: this is what makes a tower room feel like a
+## tower room instead of a generic corridor.
+const ZONE_SEGMENTS := {
+	"tower":  ["shaft_col", "beam", "stair", "gear", "ledge", "pit", "flat"],
+	"upper":  ["gallery", "pillar", "shelf", "plaza", "ledge", "pit", "flat"],
+	"ground": ["colonnade", "plaza", "flat", "pillar", "pit", "niche", "ledge"],
+	"crypt":  ["low_vault", "grave", "pit", "niche", "flat", "ledge", "bridge"],
+	"abyss":  ["chasm", "beam", "gear", "pit", "spike", "flat", "spring"],
+}
 
 const THEME_PROPS := {
 	"bone": ["N", "|", "T"],
@@ -40,6 +46,30 @@ const THEME_PROPS := {
 }
 
 const DEPTH_TIER := {"tower": 0, "upper": 1, "ground": 1, "crypt": 2, "abyss": 3}
+
+const SETPIECE_RULES := [
+	["gear", ["gear", "clock", "pendulum", "windlass", "clockwork", "cog"]],
+	["bell", ["bell", "belfry", "chime", "toll", "tolling"]],
+	["bookshelf", ["library", "shelf", "archive", "scriptorium", "atlas", "reading", "study", "book", "forbidden"]],
+	["organ", ["chapel", "altar", "reliquary", "shrine", "organ", "hymn", "choir", "nave", "confessional", "stained", "vigil"]],
+	["table", ["dining", "feast", "table", "kitchen", "pantry", "wine", "barrel", "cask", "scullery", "silver"]],
+	["fountain", ["courtyard", "fountain", "well", "water", "pool", "cistern", "spring", "drain"]],
+	["throne", ["throne", "crown", "keep", "ash"]],
+	["mirror", ["mirror", "portrait", "gallery", "silk", "velvet", "ballroom", "dance", "music"]],
+	["cage", ["cell", "dungeon", "prison", "cage", "iron", "chain", "warden", "torture", "barracks"]],
+	["statue", ["crypt", "tomb", "bone", "grave", "coffin", "ossuary", "skull", "mourner"]],
+	["tree", ["tree", "garden", "herb", "loft", "balcony"]],
+	["banner", ["hall", "foyer", "corridor", "stair", "landing", "walk"]],
+]
+
+
+static func setpiece_for(room_name: String) -> String:
+	var low := room_name.to_lower()
+	for rule: Array in SETPIECE_RULES:
+		for word: String in rule[1]:
+			if low.contains(word):
+				return String(rule[0])
+	return "banner"
 
 
 
@@ -82,285 +112,395 @@ const ROOM_PLANS := {
 static func build(room: Dictionary, entry: String) -> Dictionary:
 	var id := String(room["id"])
 	var zone := String(room["zone"])
-	var theme := String(room["theme"])
 	var kind := String(room["kind"])
 	var links: Dictionary = room["links"]
+	var prof: Dictionary = PROFILE.get(zone, PROFILE["ground"])
+	var rows_n := int(prof["rows"])
+	var floor_row := int(prof["floor"])
 
-	var rows := _compose(id, zone, kind)
-	_stamp(rows, theme, kind, links)
-	var width: int = rows[0].length()
+	var rows := _compose(id, zone, kind, int(prof["width"]), rows_n, floor_row)
+	_stamp(rows, String(room["theme"]), kind, zone, floor_row)
+	if links.has("up") or links.has("down"):
+		_shaft(rows, floor_row)
 
-	var def := {
+	return {
 		"id": id,
 		"name": String(room["name"]),
 		"zone": zone,
-		"theme": theme,
+		"theme": String(room["theme"]),
 		"tier": int(DEPTH_TIER.get(zone, 1)),
-		"width": width,
+		"width": rows[0].length(),
 		"rows": rows,
+		"floor_row": floor_row,
 		"doors": links,
 		"entry": entry,
 		"player_x": 6,
-		"player_row": 10,
+		"player_row": floor_row - 3,
 		"shaft_x": SHAFT_X,
+		"setpiece": setpiece_for(String(room["name"])),
 		"spawns": _parse_enemies(rows),
 		"candles": _parse_candles(rows),
 		"props": _parse_props(rows),
 		"coffin": _find(rows, "C"),
-		"setpiece": setpiece_for(String(room["name"])),
 	}
-	return def
 
 
-## Pick a segment sequence from the room id, then glue the pieces together.
-static func _compose(id: String, zone: String, kind: String) -> Array:
-	var target := int(ZONE_WIDTH.get(zone, 120))
+static func _compose(id: String, zone: String, kind: String, target: int, rows_n: int, floor_row: int) -> Array:
 	var pool: Array = ZONE_SEGMENTS.get(zone, ZONE_SEGMENTS["ground"]).duplicate()
 	if kind == "save":
-		pool = ["plaza", "flat", "pillar", "flat"]
+		pool = ["plaza", "flat", "colonnade", "flat"]
 	elif kind == "boss":
-		pool = ["plaza", "plaza", "flat"]
+		pool = ["plaza", "chasm", "plaza"]
+
 	var rows: Array = []
-	for i in range(ROWS):
+	for i in range(rows_n):
 		rows.append("")
+
 	var plan: Array = ROOM_PLANS.get(id, [])
 	if not plan.is_empty():
-		# authored room: follow the designed sequence, then keep adding from it
 		pool = plan
+
 	var total := 0
 	var i := 0
+	var start := absi(id.hash()) % pool.size()
 	while total < target:
-		var name := String(pool[i % pool.size()])
-		var seg := _segment(name)
-		for y in range(ROWS):
+		var name := String(pool[(start + i) % pool.size()])
+		var seg := _segment(name, rows_n, floor_row)
+		for y in range(rows_n):
 			rows[y] += String(seg[y])
 		total += String(seg[0]).length()
 		i += 1
-	# side walls
-	for y in range(ROWS):
+
+	for y in range(rows_n):
 		var line: String = rows[y]
-		line = "B" + line.substr(1, line.length() - 2) + "B"
-		rows[y] = line
+		rows[y] = "B" + line.substr(1, line.length() - 2) + "B"
 	rows[0] = "B".repeat(rows[0].length())
-	rows[ROWS - 1] = _floor_line(rows[ROWS - 1].length(), rows[ROWS - 1])
 	return rows
 
 
-static func _floor_line(width: int, base: String) -> String:
-	var out := ""
-	for i in range(width):
-		out += "#" if base[i] == "#" else "B"
-	return out
-
-
 # ------------------------------------------------------------------ segments
-## Each builder returns 16 rows. Pits are never wider than 3 tiles (jump range
-## is ~4 tiles), and every ledge sits over solid ground.
-static func _segment(name: String) -> Array:
+static func _segment(name: String, rows_n: int, floor_row: int) -> Array:
 	match name:
+		"shaft_col":
+			return _seg_shaft_col(18, rows_n, floor_row)
+		"beam":
+			return _seg_beam(20, rows_n, floor_row)
+		"gear":
+			return _seg_gear(20, rows_n, floor_row)
+		"gallery":
+			return _seg_gallery(22, rows_n, floor_row)
+		"shelf":
+			return _seg_shelf(16, rows_n, floor_row)
+		"colonnade":
+			return _seg_colonnade(20, rows_n, floor_row)
+		"low_vault":
+			return _seg_low_vault(18, rows_n, floor_row)
+		"grave":
+			return _seg_grave(16, rows_n, floor_row)
+		"chasm":
+			return _seg_chasm(24, rows_n, floor_row)
 		"spring":
-			return _seg_spring(16)
+			return _seg_spring(16, rows_n, floor_row)
 		"brittle":
-			return _seg_brittle(18)
+			return _seg_brittle(18, rows_n, floor_row)
 		"mover":
-			return _seg_mover(18)
+			return _seg_mover(18, rows_n, floor_row)
 		"mover_h":
-			return _seg_mover_h(20)
+			return _seg_mover_h(20, rows_n, floor_row)
 		"spike":
-			return _seg_spike(16)
+			return _seg_spike(16, rows_n, floor_row)
 		"spike_ceil":
-			return _seg_spike_ceil(16)
+			return _seg_spike_ceil(16, rows_n, floor_row)
 		"pit":
-			return _seg_pit(16)
+			return _seg_pit(16, rows_n, floor_row)
 		"ledge":
-			return _seg_ledge(16)
+			return _seg_ledge(16, rows_n, floor_row)
 		"stair":
-			return _seg_stair(18)
+			return _seg_stair(18, rows_n, floor_row)
 		"pillar":
-			return _seg_pillar(18)
+			return _seg_pillar(18, rows_n, floor_row)
 		"plaza":
-			return _seg_plaza(22)
+			return _seg_plaza(22, rows_n, floor_row)
 		"niche":
-			return _seg_niche(14)
+			return _seg_niche(14, rows_n, floor_row)
 		"bridge":
-			return _seg_bridge(16)
+			return _seg_bridge(16, rows_n, floor_row)
 		_:
-			return _seg_flat(16)
+			return _seg_flat(16, rows_n, floor_row)
 
 
-static func _base(w: int) -> Array:
+static func _base(w: int, rows_n: int, floor_row: int) -> Array:
 	var rows: Array = []
-	for y in range(ROWS):
+	for y in range(rows_n):
 		rows.append(".".repeat(w))
 	rows[0] = "B".repeat(w)
-	for y in range(FLOOR_ROW, ROWS):
-		rows[y] = "#".repeat(w)
-	for y in range(FLOOR_ROW + 1, ROWS):
+	for y in range(floor_row, rows_n):
 		rows[y] = "#".repeat(w)
 	return rows
 
 
 static func _put(rows: Array, y: int, x: int, s: String) -> void:
+	if y < 0 or y >= rows.size():
+		return
 	var line: String = rows[y]
 	if x < 0 or x + s.length() > line.length():
 		return
 	rows[y] = line.substr(0, x) + s + line.substr(x + s.length())
 
 
-## spring pad: a ledge above that only the pad reaches
-static func _seg_spring(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 12, 7, "S")
-	_put(rows, 8, 10, "====")
-	_put(rows, 10, 3, "c")
+# ---- floor-specific structure -------------------------------------------
+## tower: a climbable column of ledges, the room is a vertical slice
+static func _seg_shaft_col(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	var y := floor_row - 3
+	while y > 3:
+		_put(rows, y, 4, "====")
+		y -= 3
+	_put(rows, floor_row - 1, 12, "c")
 	return rows
 
 
-## brittle stepping stones over a 2-tile pit
-static func _seg_brittle(w: int) -> Array:
-	var rows := _base(w)
-	for y in range(FLOOR_ROW, ROWS):
+## tower / abyss: a narrow beam high above the floor
+static func _seg_beam(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 6, 3, "=======")
+	_put(rows, floor_row - 3, 11, "====")
+	_put(rows, floor_row - 1, 16, "z")
+	return rows
+
+
+## tower: gear platforms you ride up
+static func _seg_gear(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 4, 7, "m")
+	_put(rows, floor_row - 9, 12, "h")
+	_put(rows, floor_row - 12, 8, "====")
+	return rows
+
+
+## upper: two balcony levels, so the room is read top to bottom
+static func _seg_gallery(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 4, 2, "=======")
+	_put(rows, floor_row - 4, 16, "======")
+	_put(rows, floor_row - 8, 9, "=======")
+	_put(rows, floor_row - 1, 12, "c")
+	return rows
+
+
+## upper: a wall of shelves you can climb
+static func _seg_shelf(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for i in range(3):
+		_put(rows, floor_row - 3 - i * 3, 4 + i, "=====")
+	_put(rows, floor_row - 1, 15, "q")
+	return rows
+
+
+## ground: a proper colonnade, columns floor to ceiling
+static func _seg_colonnade(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 1, 4, "|")
+	_put(rows, floor_row - 1, 12, "|")
+	_put(rows, 1, 4, "|")
+	_put(rows, 1, 12, "|")
+	_put(rows, floor_row - 1, 8, "c")
+	return rows
+
+
+## crypt: a low vault, ceiling only three tiles above the floor
+static func _seg_low_vault(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for x in range(w):
+		_put(rows, floor_row - 4, x, "B")
+	_put(rows, floor_row - 1, 6, "T")
+	_put(rows, floor_row - 1, 12, "z")
+	return rows
+
+
+## crypt: rows of graves, small pits between them
+static func _seg_grave(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 1, 4, "C")
+	_put(rows, floor_row - 1, 11, "b")
+	_put(rows, floor_row - 2, 7, "====")
+	return rows
+
+
+## abyss: a wide chasm crossed on movers
+static func _seg_chasm(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for y in range(floor_row, rows_n):
+		_put(rows, y, 7, "......")
+	_put(rows, floor_row - 5, 9, "h")
+	_put(rows, floor_row - 8, 8, "====")
+	return rows
+
+
+# ---- shared pieces -------------------------------------------------------
+static func _seg_spring(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 1, 7, "S")
+	_put(rows, floor_row - 5, 10, "====")
+	_put(rows, floor_row - 2, 3, "c")
+	return rows
+
+
+static func _seg_brittle(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for y in range(floor_row, rows_n):
 		_put(rows, y, 8, "..")
-	_put(rows, 10, 8, "DD")
-	_put(rows, 11, 3, "c")
+	_put(rows, floor_row - 3, 8, "DD")
+	_put(rows, floor_row - 2, 3, "c")
 	return rows
 
 
-## vertical mover over a 3-tile pit
-static func _seg_mover(w: int) -> Array:
-	var rows := _base(w)
-	for y in range(FLOOR_ROW, ROWS):
+static func _seg_mover(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for y in range(floor_row, rows_n):
 		_put(rows, y, 8, "...")
-	_put(rows, 9, 9, "m")
-	_put(rows, 6, 13, "====")
+	_put(rows, floor_row - 4, 9, "m")
+	_put(rows, floor_row - 7, 13, "====")
 	return rows
 
 
-## horizontal mover: a ride across the room
-static func _seg_mover_h(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 9, 9, "h")
-	_put(rows, 6, 13, "====")
-	_put(rows, 11, 3, "T")
+static func _seg_mover_h(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 4, 9, "h")
+	_put(rows, floor_row - 7, 13, "====")
+	_put(rows, floor_row - 2, 3, "T")
 	return rows
 
 
-## floor spikes: jump them
-static func _seg_spike(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 12, 10, "^^")
-	_put(rows, 10, 2, "c")
+static func _seg_spike(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 1, 10, "^^")
+	_put(rows, floor_row - 3, 2, "c")
 	return rows
 
 
-## ceiling spikes: keep your jump low
-static func _seg_spike_ceil(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 7, 5, "xx")
-	_put(rows, 10, 9, "z")
+static func _seg_spike_ceil(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 6, 5, "xx")
+	_put(rows, floor_row - 3, 9, "z")
 	return rows
 
 
-static func _seg_flat(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 10, 5, "c")
-	_put(rows, 11, 11, "T")
+static func _seg_flat(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 3, 5, "c")
+	_put(rows, floor_row - 2, 11, "T")
 	return rows
 
 
-static func _seg_pit(w: int) -> Array:
-	var rows := _base(w)
-	for y in range(FLOOR_ROW, ROWS):
+static func _seg_pit(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for y in range(floor_row, rows_n):
 		_put(rows, y, 6, "...")
-	_put(rows, 11, 2, "c")
+	_put(rows, floor_row - 2, 2, "c")
 	return rows
 
 
-static func _seg_ledge(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 11, 3, "====")
-	_put(rows, 9, 9, "====")
-	_put(rows, 11, 13, "..")  # keep the floor under the ledges
-	_put(rows, 10, 14, "z")
+static func _seg_ledge(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 3, 3, "====")
+	_put(rows, floor_row - 5, 9, "====")
+	_put(rows, floor_row - 3, 14, "z")
 	return rows
 
 
-static func _seg_stair(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 12, 3, "==")
-	_put(rows, 10, 7, "==")
-	_put(rows, 8, 11, "==")
-	_put(rows, 6, 14, "==")
-	_put(rows, 11, 2, "N")
+static func _seg_stair(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 2, 3, "==")
+	_put(rows, floor_row - 4, 7, "==")
+	_put(rows, floor_row - 6, 11, "==")
+	_put(rows, floor_row - 8, 14, "==")
+	_put(rows, floor_row - 3, 2, "N")
 	return rows
 
 
-static func _seg_pillar(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 10, 4, "|")
-	_put(rows, 10, 12, "|")
-	_put(rows, 12, 8, "c")
-	_put(rows, 10, 15, "z")
+static func _seg_pillar(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 1, 4, "|")
+	_put(rows, floor_row - 1, 12, "|")
+	_put(rows, floor_row - 2, 8, "c")
+	_put(rows, floor_row - 1, 15, "z")
 	return rows
 
 
-static func _seg_plaza(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 8, 10, "A")
-	_put(rows, 10, 4, "N")
-	_put(rows, 10, 17, "N")
-	_put(rows, 5, 10, "H")
+static func _seg_plaza(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 5, 10, "A")
+	_put(rows, floor_row - 3, 4, "N")
+	_put(rows, floor_row - 3, 17, "N")
+	_put(rows, 1, 10, "H")
 	return rows
 
 
-static func _seg_niche(w: int) -> Array:
-	var rows := _base(w)
-	_put(rows, 10, 3, "q")
-	_put(rows, 10, 9, "r")
-	_put(rows, 11, 11, "T")
+static func _seg_niche(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	_put(rows, floor_row - 3, 3, "q")
+	_put(rows, floor_row - 3, 9, "r")
+	_put(rows, floor_row - 2, 11, "T")
 	return rows
 
 
-static func _seg_bridge(w: int) -> Array:
-	var rows := _base(w)
-	for y in range(FLOOR_ROW, ROWS):
+static func _seg_bridge(w: int, rows_n: int, floor_row: int) -> Array:
+	var rows := _base(w, rows_n, floor_row)
+	for y in range(floor_row, rows_n):
 		_put(rows, y, 5, "....")
-	_put(rows, 12, 3, "====")
-	_put(rows, 12, 10, "====")
+	_put(rows, floor_row - 1, 3, "====")
+	_put(rows, floor_row - 1, 10, "====")
 	return rows
 
 
 # ------------------------------------------------------------------ stamping
-static func _stamp(rows: Array, theme: String, kind: String, links: Dictionary) -> void:
+static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor_row: int) -> void:
 	var w: int = rows[0].length()
+	_place(rows, floor_row - 3, "P", 5)
 
-	# start marker just inside the left wall
-	_place(rows, 10, "P", 5)
-
-	# doors: carve nothing, the level places them; just keep the floor solid
 	if kind == "save":
-		_place(rows, 11, "C", int(w * 0.45))
+		_place(rows, floor_row - 2, "C", int(w * 0.45))
 	elif kind == "boss":
-		_place(rows, 9, "A", int(w * 0.7))
+		_place(rows, floor_row - 4, "A", int(w * 0.7))
 
-	# theme props along the room
 	var props: Array = THEME_PROPS.get(theme, THEME_PROPS["stone"])
 	var slots := [0.16, 0.38, 0.62, 0.84]
 	for i in range(slots.size()):
-		_place(rows, 10, String(props[i % props.size()]), int(w * float(slots[i])))
+		_place(rows, floor_row - 3, String(props[i % props.size()]), int(w * float(slots[i])))
 
-	# enemies: front-loaded density, never on the spawn or on a ledge
-	var depth := int(DEPTH_TIER.get(String(kind), 100))
-	var count := 6 if kind != "boss" else 2
+	var depth := int(DEPTH_TIER.get(zone, 1))
+	var count := 6 + depth * 2 if kind != "boss" else 2
 	var x := 14
 	while count > 0 and x < w - 8:
-		if rows[10][x] == ".":
-			_put(rows, 10, x, "z" if count % 3 else "r")
+		if rows[floor_row - 3][x] == ".":
+			_put(rows, floor_row - 3, x, "z" if count % 3 else "r")
 			count -= 1
 		x += 11
 
 
+## A climbable shaft: ledges up the left side, floor left solid (the level puts
+## a hatch there you must press DOWN on).
+static func _shaft(rows: Array, floor_row: int) -> void:
+	var y := floor_row - 2
+	while y > 2:
+		_put(rows, y, SHAFT_X - 1, "===")
+		y -= 3
+	for yy in range(3, floor_row):
+		_put(rows, yy, SHAFT_X, ".")
+	# keep the shaft corridor solid: a pit next to the hatch strands the player
+	for yy in range(floor_row, rows.size()):
+		var line := ""
+		var src: String = rows[yy]
+		for x in range(src.length()):
+			var ch := src[x]
+			line += "#" if (x >= 1 and x <= SHAFT_X + 8 and ch == ".") else ch
+		rows[yy] = line
+
+
 static func _place(rows: Array, y: int, s: String, x: int) -> void:
+	if y < 0 or y >= rows.size():
+		return
 	if x <= 2 or x >= rows[y].length() - 3:
 		return
 	_put(rows, y, x, s)
@@ -372,7 +512,7 @@ static func _parse_enemies(rows: Array) -> Array:
 		var line: String = rows[y]
 		for x in range(line.length()):
 			var ch := line[x]
-			if ch == "z" or ch == "r" or ch == "b":
+			if ch in ["z", "r", "b"]:
 				var kind: String = String({"z": "walker", "r": "runner", "b": "brute"}[ch])
 				out.append({"x": x, "row": y, "kind": kind})
 	return out
@@ -384,7 +524,7 @@ static func _parse_candles(rows: Array) -> Array:
 		var line: String = rows[y]
 		for x in range(line.length()):
 			var ch := line[x]
-			if ch == "c" or ch == "q" or ch == "w":
+			if ch in ["c", "q", "w"]:
 				var drop: String = String({"c": "heart", "q": "potion", "w": "whip"}[ch])
 				out.append({"x": x, "row": y - 1, "drop": drop})
 	return out
@@ -407,29 +547,3 @@ static func _find(rows: Array, ch: String) -> Variant:
 		if x >= 0:
 			return {"x": x, "row": y}
 	return null
-
-## The room's name decides its landmark. This is the "one memorable thing per
-## room" rule: a belfry gets a bell, a library gets shelves, a chapel an organ.
-const SETPIECE_RULES := [
-	["gear", ["gear", "clock", "pendulum", "windlass", "clockwork", "cog"]],
-	["bell", ["bell", "belfry", "chime", "toll", "tolling"]],
-	["bookshelf", ["library", "shelf", "archive", "scriptorium", "atlas", "reading", "study", "book", "forbidden"]],
-	["organ", ["chapel", "altar", "reliquary", "shrine", "organ", "hymn", "choir", "nave", "confessional", "stained", "vigil"]],
-	["table", ["dining", "feast", "table", "kitchen", "pantry", "wine", "barrel", "cask", "scullery", "silver"]],
-	["fountain", ["courtyard", "fountain", "well", "water", "pool", "cistern", "spring", "drain"]],
-	["throne", ["throne", "crown", "keep", "ash"]],
-	["mirror", ["mirror", "portrait", "gallery", "silk", "velvet", "ballroom", "dance", "music"]],
-	["cage", ["cell", "dungeon", "prison", "cage", "iron", "chain", "warden", "torture", "barracks"]],
-	["statue", ["crypt", "tomb", "bone", "grave", "coffin", "ossuary", "skull", "mourner", "ossuary"]],
-	["tree", ["tree", "garden", "herb", "loft", "balcony"]],
-	["banner", ["hall", "foyer", "corridor", "stair", "landing", "walk"]],
-]
-
-
-static func setpiece_for(room_name: String) -> String:
-	var low := room_name.to_lower()
-	for rule: Array in SETPIECE_RULES:
-		for word: String in rule[1]:
-			if low.contains(word):
-				return String(rule[0])
-	return "banner"

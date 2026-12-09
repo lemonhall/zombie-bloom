@@ -203,7 +203,7 @@ func _walk_to_door(go_left: bool) -> bool:
 		await get_tree().physics_frame
 	Input.action_release(action)
 	Input.action_release("jump")
-	notes.append("stuck in %s at x=%.0f" % [start_id, p.global_position.x if is_instance_valid(p) else -1])
+	notes.append("stuck in %s at x=%.0f y=%.0f state=%d running=%s on_floor=%s" % [start_id, p.global_position.x, p.global_position.y, p.state, str(Game.running), str(p.is_on_floor())])
 	return false
 
 
