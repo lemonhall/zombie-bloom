@@ -15,15 +15,15 @@ func _ready() -> void:
 	body_entered.connect(_on_body)
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 7.0
+	circle.radius = 9.0
 	shape.shape = circle
 	add_child(shape)
 
 	for i in range(3):
 		var seg := ColorRect.new()
-		seg.color = Color(0.92, 0.90, 0.80, 1.0)
-		seg.size = Vector2(12, 4)
-		seg.position = Vector2(-6, -2 + i * 4 - 4)
+		seg.color = Color(1.0, 0.97, 0.86, 1.0)
+		seg.size = Vector2(16, 5)
+		seg.position = Vector2(-8, -3 + i * 5 - 5)
 		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(seg)
 

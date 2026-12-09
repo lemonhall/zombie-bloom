@@ -3,13 +3,14 @@ extends CharacterBody2D
 ## The counter is to close the distance or use the whip.
 
 const BONE_SCENE := preload("res://scenes/combat/bone.tscn")
-const THROW_INTERVAL := 2.1
-const RANGE := 460.0
+const THROW_INTERVAL := 1.7
+const RANGE := 520.0
+const WALK := 34.0
 
 @export var tier: int = 0
 
 var hp := 4
-var _cool := 1.0
+var _cool := 0.7
 var _facing := -1
 var sprite: AnimatedSprite2D
 
@@ -23,8 +24,9 @@ func _ready() -> void:
 	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = SpriteSheet.skeleton_frames()
 	sprite.modulate = Color(1, 1, 1)
-	sprite.scale = Vector2(0.5, 0.5)
-	sprite.position = Vector2(0, -49)
+	# 0.8 of a 116 px canvas, feet on the floor line
+	sprite.scale = Vector2(0.8, 0.8)
+	sprite.position = Vector2(0, -40)
 	add_child(sprite)
 	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("idle"):
 		sprite.play("idle")
