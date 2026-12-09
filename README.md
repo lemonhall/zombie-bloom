@@ -2,6 +2,8 @@
 
 球棒少女 × 暗影僵尸的 2D 横版动作平台跳跃。Godot 4.7.2，640×360，Windows。
 
+**当前版本 0.1.0** — 第一条完整可玩关卡，详见 [CHANGELOG](CHANGELOG.md)。
+
 ![run](docs/m0-run.png)
 ![hit](docs/m0-hit.png)
 
