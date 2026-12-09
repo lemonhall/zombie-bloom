@@ -1,6 +1,7 @@
 extends Node2D
-## One room. With no `def` it builds the hand-authored tutorial stage (used by
-## the test harnesses); with a `def` from CastleData it builds that room.
+## One room. With no `def` it builds the hand-authored tutorial stage (tests and
+## the traversal probe use that); with a `def` from CastleData it paints that
+## room's ASCII map in the castle interior.
 
 signal exited(side: String)
 
@@ -8,37 +9,36 @@ const TILE := 32
 const ROWS := 22
 const GROUND_ROW := 16
 
-const T_GRASS := 0
-const T_DIRT := 1
-const T_STONE := 2
-const T_PLANK := 3
+const T_TOP := 0
+const T_FILL := 1
+const T_BRICK := 2
+const T_LEDGE := 3
+const T_DARK := 4
 
 const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
-
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
+const SAVE_SCENE := preload("res://scenes/props/save_point.tscn")
 
-## Tutorial layout: candles only (the rest of the layout is hardcoded).
+const PROP_TEX := {
+	"|": ["res://assets/hd/castle/props/pillar.png", Vector2(0, -150)],
+	"N": ["res://assets/hd/castle/props/window.png", Vector2(0, -62)],
+	"T": ["res://assets/hd/castle/props/torch.png", Vector2(0, -46)],
+	"H": ["res://assets/hd/castle/props/chandelier.png", Vector2(0, 26)],
+	"A": ["res://assets/hd/castle/props/altar.png", Vector2(0, -40)],
+}
+
 const CANDLES := [
-	{"x": 9, "drop": "heart"},
-	{"x": 16, "drop": "heart"},
-	{"x": 22, "drop": "heart"},
-	{"x": 31, "drop": "potion"},
-	{"x": 40, "drop": "heart"},
-	{"x": 43, "drop": "knife"},
-	{"x": 50, "drop": "heart"},
-	{"x": 57, "drop": "heart"},
-	{"x": 63, "drop": "dagger"},
-	{"x": 71, "drop": "heart"},
-	{"x": 77, "drop": "heart"},
-	{"x": 79, "drop": "potion"},
-	{"x": 92, "drop": "heart"},
-	{"x": 100, "drop": "heart"},
-	{"x": 95, "drop": "whip"},
-	{"x": 111, "drop": "sword"},
-	{"x": 121, "drop": "heart"},
-	{"x": 124, "drop": "heart"},
+	{"x": 9, "drop": "heart"}, {"x": 16, "drop": "heart"},
+	{"x": 22, "drop": "heart"}, {"x": 31, "drop": "potion"},
+	{"x": 40, "drop": "heart"}, {"x": 43, "drop": "knife"},
+	{"x": 50, "drop": "heart"}, {"x": 57, "drop": "heart"},
+	{"x": 63, "drop": "dagger"}, {"x": 71, "drop": "heart"},
+	{"x": 77, "drop": "heart"}, {"x": 79, "drop": "potion"},
+	{"x": 92, "drop": "heart"}, {"x": 100, "drop": "heart"},
+	{"x": 95, "drop": "whip"}, {"x": 111, "drop": "sword"},
+	{"x": 121, "drop": "heart"}, {"x": 124, "drop": "heart"},
 ]
 
 var def: Dictionary = {}
@@ -47,6 +47,7 @@ var camera: Camera2D
 var tiled: TileMapLayer
 var exit_area: Area2D
 var cols := 140
+var rows := ROWS
 
 var _cells: Dictionary = {}
 var _spawns: Array = []
@@ -61,16 +62,18 @@ func setup(d: Dictionary) -> void:
 func _ready() -> void:
 	if def.is_empty():
 		cols = 140
+		rows = ROWS
 		_build_tutorial()
 	else:
-		cols = int(def.get("width", 120))
+		cols = int(def.get("width", 60))
+		rows = (def["rows"] as Array).size()
 		_build_from_def()
 
 
 func _process(_delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if player.global_position.y > ROWS * TILE + 32:
+	if player.global_position.y > rows * TILE + 32:
 		player.kill_by_pit()
 
 
@@ -82,7 +85,6 @@ func _build_tutorial() -> void:
 	_ground(55, 72)
 	_ground(75, 95)
 	_ground(98, 139)
-
 	_plat(6, 13, 4)
 	_plat(24, 13, 3)
 	_plat(28, 11, 3)
@@ -95,11 +97,10 @@ func _build_tutorial() -> void:
 	_plat(104, 13, 3)
 	_plat(110, 11, 4)
 	_plat(116, 13, 4)
-
-	_rect(44, 14, 46, 15, T_STONE)
-	_rect(82, 13, 85, 15, T_STONE)
-	_rect(101, 14, 102, 15, T_STONE)
-	_rect(126, 14, 131, 15, T_STONE)
+	_rect(44, 14, 46, 15, T_BRICK)
+	_rect(82, 13, 85, 15, T_BRICK)
+	_rect(101, 14, 102, 15, T_BRICK)
+	_rect(126, 14, 131, 15, T_BRICK)
 
 	_spawns = [
 		{"x": 12, "kind": "walker"}, {"x": 15, "kind": "walker"},
@@ -118,43 +119,80 @@ func _build_tutorial() -> void:
 	_build_tiles()
 	_build_background()
 	_build_exit()
-	_spawn_player_at(3)
+	_spawn_player_at(3, GROUND_ROW)
 	_spawn_zombies()
 	_spawn_candles()
 	_build_camera()
 
 
-# ------------------------------------------------------------------ castle room
+# ------------------------------------------------------------------ authored room
 func _build_from_def() -> void:
-	for run: Array in def.get("ground", []):
-		_ground(int(run[0]), int(run[1]))
-	for p: Array in def.get("plats", []):
-		_plat(int(p[0]), int(p[1]), int(p[2]))
-	for b: Array in def.get("blocks", []):
-		_rect(int(b[0]), int(b[1]), int(b[2]), int(b[3]), T_STONE)
+	var map: Array = def["rows"]
+	var width := 0
+	for line: String in map:
+		width = maxi(width, line.length())
+	cols = width
+
+	# paint the ASCII map into tiles
+	for y in range(map.size()):
+		var line: String = map[y]
+		for x in range(line.length()):
+			match line[x]:
+				"#":
+					var above := "" if y == 0 else String(map[y - 1])[x] if x < String(map[y - 1]).length() else "."
+					_cells[Vector2i(x, y)] = T_TOP if above != "#" else T_FILL
+				"=":
+					_cells[Vector2i(x, y)] = T_LEDGE
+				"B":
+					_cells[Vector2i(x, y)] = T_BRICK
 
 	_spawns = def.get("spawns", [])
 	_candles = def.get("candles", [])
 
 	_build_tiles()
 	_build_background()
-	_spawn_player_entry()
+	_build_props()
+	_place_coffin()
+	_spawn_player_def()
 	_spawn_zombies()
 	_spawn_candles()
+	_separate_spawns()
 	_build_doors()
 	_build_camera()
 
 
-# ------------------------------------------------------------------ layout
+func _build_props() -> void:
+	for p: Dictionary in def.get("props", []):
+		var kind := String(p["kind"])
+		if not PROP_TEX.has(kind):
+			continue
+		var entry: Array = PROP_TEX[kind]
+		var s := Sprite2D.new()
+		s.texture = load(String(entry[0]))
+		s.centered = true
+		s.position = Vector2(int(p["x"]) * TILE + TILE * 0.5, int(p["row"]) * TILE + TILE * 0.5) + entry[1]
+		s.z_index = -1 if kind == "H" else 0
+		add_child(s)
+
+
+func _place_coffin() -> void:
+	var c: Variant = def.get("coffin", null)
+	if c == null:
+		return
+	var sp: Node2D = SAVE_SCENE.instantiate()
+	sp.position = Vector2(int(c["x"]) * TILE + TILE * 0.5, (int(c["row"]) + 1) * TILE)
+	add_child(sp)
+
+
 func _ground(x0: int, x1: int) -> void:
 	for x in range(x0, x1 + 1):
 		for y in range(GROUND_ROW, ROWS):
-			_cells[Vector2i(x, y)] = T_GRASS if y == GROUND_ROW else T_DIRT
+			_cells[Vector2i(x, y)] = T_TOP if y == GROUND_ROW else T_FILL
 
 
 func _plat(x: int, row: int, w: int) -> void:
 	for i in range(w):
-		_cells[Vector2i(x + i, row)] = T_PLANK
+		_cells[Vector2i(x + i, row)] = T_LEDGE
 
 
 func _rect(x0: int, y0: int, x1: int, y1: int, tile: int) -> void:
@@ -181,22 +219,23 @@ func _make_tileset() -> TileSet:
 	ts.set_physics_layer_collision_mask(0, 0)
 
 	var src := TileSetAtlasSource.new()
-	src.texture = load("res://assets/hd/tiles/terrain_hd.png")
+	src.texture = load("res://assets/hd/castle/tiles/atlas.png")
 	src.texture_region_size = Vector2i(TILE, TILE)
 	var full := PackedVector2Array([
 		Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)])
 	var slab := PackedVector2Array([
 		Vector2(-16, -16), Vector2(16, -16), Vector2(16, -6), Vector2(-16, -6)])
-	for i in range(4):
+	for i in range(5):
 		src.create_tile(Vector2i(i, 0))
 	ts.add_source(src, 0)
-	for i in range(4):
+	for i in range(5):
 		var td := src.get_tile_data(Vector2i(i, 0), 0)
-		td.add_collision_polygon(0)
-		if i == T_PLANK:
+		if i == T_LEDGE:
+			td.add_collision_polygon(0)
 			td.set_collision_polygon_points(0, 0, slab)
 			td.set_collision_polygon_one_way(0, 0, true)
-		else:
+		elif i != T_DARK:
+			td.add_collision_polygon(0)
 			td.set_collision_polygon_points(0, 0, full)
 	return ts
 
@@ -209,70 +248,43 @@ func _build_background() -> void:
 
 	var sky := ParallaxLayer.new()
 	sky.motion_scale = Vector2.ZERO
-	var grad := Gradient.new()
-	grad.set_color(0, Color("#080a18"))
-	grad.set_color(1, Color("#231a35"))
-	grad.add_point(0.55, Color("#141731"))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.width = 640
-	gt.height = 360
-	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(0, 1)
-	var sky_rect := TextureRect.new()
-	sky_rect.texture = gt
-	sky_rect.size = Vector2(640, 360)
-	sky.add_child(sky_rect)
+	var wall := TextureRect.new()
+	wall.texture = load("res://assets/hd/castle/bg/wall.png")
+	wall.size = Vector2(640, 360)
+	sky.add_child(wall)
 	pb.add_child(sky)
 
-	var stars := ParallaxLayer.new()
-	stars.motion_scale = Vector2.ZERO
-	var stars_rect := TextureRect.new()
-	stars_rect.texture = load("res://assets/hd/bg/stars.png")
-	stars_rect.size = Vector2(640, 360)
-	stars.add_child(stars_rect)
-	pb.add_child(stars)
-
 	var far := ParallaxLayer.new()
-	far.motion_scale = Vector2(0.10, 0.0)
+	far.motion_scale = Vector2(0.25, 0.0)
 	var far_sprite := Sprite2D.new()
-	far_sprite.texture = load("res://assets/hd/bg/far.png")
+	far_sprite.texture = load("res://assets/hd/castle/bg/far_wall.png")
 	far_sprite.centered = false
-	far_sprite.position = Vector2(0, 40)
-	far_sprite.modulate = Color(0.62, 0.67, 0.88, 0.92)
+	far_sprite.position = Vector2(0, 120)
+	far_sprite.modulate = Color(0.55, 0.55, 0.68, 0.55)
 	far.add_child(far_sprite)
 	pb.add_child(far)
 
-	var mid := ParallaxLayer.new()
-	mid.motion_scale = Vector2(0.20, 0.0)
-	var mid_sprite := Sprite2D.new()
-	mid_sprite.texture = load("res://assets/hd/bg/mid.png")
-	mid_sprite.centered = false
-	mid_sprite.position = Vector2(0, 186)
-	mid_sprite.modulate = Color(0.50, 0.55, 0.78, 0.92)
-	mid.add_child(mid_sprite)
-	pb.add_child(mid)
-
 
 # ------------------------------------------------------------------ actors
-func _spawn_player_at(tile_x: int) -> void:
+func _spawn_player_at(tile_x: int, tile_row: int) -> void:
 	player = PLAYER_SCENE.instantiate()
-	player.global_position = Vector2(tile_x * TILE, GROUND_ROW * TILE)
+	player.global_position = Vector2(tile_x * TILE + TILE * 0.5, tile_row * TILE)
 	add_child(player)
 	player.died.connect(_on_player_died)
 	player.shook.connect(_on_player_shook)
 
 
-## Entering through a door puts her just inside the opposite wall.
-func _spawn_player_entry() -> void:
+func _spawn_player_def() -> void:
 	var entry := String(def.get("entry", "start"))
 	if entry == "right":
-		_spawn_player_at(cols - 5)
+		_spawn_player_at(cols - 6, int(def.get("player_row", 10)))
 		player.facing = -1
+	elif entry == "left":
+		# clear of the doorway, or she would bounce straight back out
+		_spawn_player_at(6, int(def.get("player_row", 10)))
+		player.facing = 1
 	else:
-		_spawn_player_at(4)
-		if entry == "left":
-			player.facing = 1
+		_spawn_player_at(int(def.get("player_x", 2)), int(def.get("player_row", 10)))
 
 
 func _spawn_zombies() -> void:
@@ -281,24 +293,38 @@ func _spawn_zombies() -> void:
 		var z: Node2D = ZOMBIE_SCENE.instantiate()
 		z.kind = String(s["kind"])
 		z.tier = tier
-		z.global_position = Vector2(int(s["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
+		z.global_position = Vector2(int(s["x"]) * TILE + TILE * 0.5, int(s.get("row", 12)) * TILE)
 		add_child(z)
+
+
+## Nobody may start on top of the player, or she enters the room already hurt.
+func _separate_spawns() -> void:
+	if player == null:
+		return
+	for z in get_children():
+		if not z.is_in_group("zombies"):
+			continue
+		var dx: float = z.global_position.x - player.global_position.x
+		if absf(dx) < 96.0:
+			var push := 128.0 if dx >= 0.0 else -128.0
+			var nx: float = clampf(z.global_position.x + push, 48.0, (cols - 2) * TILE)
+			z.global_position.x = nx
 
 
 func _spawn_candles() -> void:
 	for c: Dictionary in _candles:
 		var k: Node2D = CANDLE_SCENE.instantiate()
 		k.drop = String(c["drop"])
-		k.global_position = Vector2(int(c["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
+		k.global_position = Vector2(int(c["x"]) * TILE + TILE * 0.5, (int(c.get("row", 12))) * TILE)
 		add_child(k)
 
 
 func _build_doors() -> void:
 	var doors: Dictionary = def.get("doors", {})
 	for side: String in doors:
-		var x := int(doors.get(side + "_x", CastleData.door_x(def, side)))
+		var x := CastleData.door_x(def, side)
 		var d: Node2D = DOOR_SCENE.instantiate()
-		d.position = Vector2(x * TILE + TILE * 0.5, GROUND_ROW * TILE)
+		d.position = Vector2(x * TILE + TILE * 0.5, CastleData.door_row(def) * TILE)
 		add_child(d)
 		d.entered.connect(_on_door_entered.bind(side))
 
@@ -344,8 +370,8 @@ func _build_camera() -> void:
 	camera.limit_left = 0
 	camera.limit_right = cols * TILE
 	camera.limit_top = 0
-	camera.limit_bottom = ROWS * TILE
-	camera.position = Vector2(3 * TILE + 60, GROUND_ROW * TILE - 30)
+	camera.limit_bottom = rows * TILE
+	camera.position = Vector2(player.global_position.x + 60, player.global_position.y - 30)
 	camera.make_current()
 	camera.follow(player)
 

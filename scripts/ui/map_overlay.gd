@@ -31,12 +31,13 @@ func _draw_map() -> void:
 	_panel.draw_string(font, Vector2(origin.x, origin.y - 26), "THE CASTLE",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.9, 0.85, 0.7))
 
-	for r in CastleData.ROOMS:
-		var g := Vector2i(int(r["x"]), int(r["y"]))
+	for id: String in CastleData.ROOMS:
+		var r: Dictionary = CastleData.ROOMS[id]
+		var g: Vector2i = r["grid"]
 		var rect := Rect2(origin + Vector2(g.x * cell, g.y * cell), Vector2(cell - 6, cell - 6))
-		var seen: bool = castle != null and castle.visited.has(String(r["id"]))
+		var seen: bool = castle != null and castle.visited.has(id)
 		var col := Color(0.18, 0.22, 0.34, 0.95) if not seen else Color(0.34, 0.46, 0.62, 0.95)
-		if castle != null and castle.current_id == String(r["id"]):
+		if castle != null and castle.current_id == id:
 			col = Color(0.95, 0.78, 0.30, 0.95)
 		_panel.draw_rect(rect, col)
 		_panel.draw_rect(rect, Color(0.55, 0.62, 0.78, 0.85), false, 2.0)

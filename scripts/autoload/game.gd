@@ -39,6 +39,7 @@ func _register_input() -> void:
 		"attack": [KEY_J, KEY_K, KEY_X],
 		"swap": [KEY_Q],
 		"map": [KEY_M],
+		"interact": [KEY_UP, KEY_F],
 		"sub": [KEY_L],
 		"crouch": [KEY_S, KEY_DOWN],
 		"restart": [KEY_R],

@@ -16,8 +16,14 @@ var visited: Dictionary = {}
 var _busy := false
 
 
-func start(id: String = "hall") -> void:
+func _ready() -> void:
+	add_to_group("castle")
+
+
+func start(id: String = "hall", restore_visited: Array = []) -> void:
 	visited.clear()
+	for v in restore_visited:
+		visited[String(v)] = true
 	_busy = false
 	_enter(id, "start")
 
@@ -64,7 +70,9 @@ func _on_room_exit(side: String) -> void:
 	_busy = true
 	var entry := "left" if side == "right" else "right"
 	Sfx.play_varied("pickup", 0.05, -6.0)
-	_enter(target, entry)
+	# the door fires from a physics callback; building a room there would add
+	# collision shapes mid-flush
+	call_deferred("_enter", target, entry)
 
 
 func room_name_of(id: String) -> String:

@@ -15,7 +15,15 @@ func _ready() -> void:
 	castle.map_changed.connect(_on_map_changed)
 	map.castle = castle
 	Game.run_ended.connect(_on_run_end)
-	castle.start("hall")
+	var room := "hall"
+	var visited: Array = []
+	if Save.has_save():
+		var saved_room := Save.apply_to_game()
+		if saved_room != "" and CastleData.ROOMS.has(saved_room):
+			room = saved_room
+		visited = Save.saved_visited()
+		hud.toast("CONTINUED  LV %d" % Game.level)
+	castle.start(room, visited)
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot_run()
 
@@ -71,6 +79,10 @@ func _shot_run() -> void:
 	await get_tree().create_timer(0.06).timeout
 	await _capture("shot_castle_hit")
 	await get_tree().create_timer(0.2).timeout
+	castle._enter("chapel", "start")
+	await get_tree().create_timer(0.7).timeout
+	await _capture("shot_chapel")
+	await get_tree().create_timer(0.1).timeout
 	map.toggle()
 	await get_tree().create_timer(0.2).timeout
 	await _capture("shot_map")

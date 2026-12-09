@@ -1,121 +1,228 @@
 class_name CastleData
 extends RefCounted
-## The castle: a grid of rooms, each one the size of the old single stage.
-## Rooms are pure data (seeded), so a save file only needs the ids.
+## Hand-authored castle rooms. Every room is an ASCII map: no random layouts.
+##
+## legend
+##   #  floor (top row becomes the worn stone edge)
+##   =  one-way ledge
+##   B  ceiling / masonry
+##   .  empty
+##   P  player start
+##   z  walker   r  runner   b  brute
+##   c  candle (heart)   q  candle (potion)   w  candle (weapon)
+##   C  save coffin   A  altar
+##   |  pillar (decor)   T  torch   N  window   H  chandelier
 
 const TILE := 32
-const GROUND_ROW := 16
-const ROWS := 22
+const GROUND_ROW := 13
+const ROWS := 16
 
-## id, grid position, display name, tier (difficulty), width in tiles
-const ROOMS := [
-	{"id": "hall", "x": 0, "y": 0, "name": "ENTRANCE HALL", "tier": 0, "width": 120, "seed": 1101},
-	{"id": "gallery", "x": 1, "y": 0, "name": "CANDLE GALLERY", "tier": 0, "width": 130, "seed": 2202},
-	{"id": "corridor", "x": 2, "y": 0, "name": "NORTH CORRIDOR", "tier": 1, "width": 140, "seed": 3303},
-	{"id": "crypt", "x": 2, "y": 1, "name": "UNDER-CRYPT", "tier": 1, "width": 120, "seed": 4404},
-	{"id": "church", "x": 1, "y": 1, "name": "BONE CHURCH", "tier": 2, "width": 130, "seed": 5505},
-	{"id": "vault", "x": 0, "y": 1, "name": "SEALED VAULT", "tier": 3, "width": 110, "seed": 6606},
-]
-
-## left/right door targets. A door on the right of a room in row 0 can lead
-## down into row 1: the doorway reads as a stair.
-const LINKS := {
-	"hall": {"right": "gallery"},
-	"gallery": {"left": "hall", "right": "corridor"},
-	"corridor": {"left": "gallery", "right": "crypt"},
-	"crypt": {"left": "church"},
-	"church": {"left": "vault", "right": "crypt"},
-	"vault": {"right": "church"},
+const ROOMS := {
+	"hall": {
+		"name": "ENTRANCE HALL", "grid": Vector2i(1, 0), "tier": 0,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B..........................................................B",
+			"B..N...........H...............H.............N.............B",
+			"B..........................................................B",
+			"B.......====....................====.......................B",
+			"B..........................................................B",
+			"B..c...................c......................c............B",
+			"B..........................................................B",
+			"B.........|...====...................====...|..............B",
+			"B..........................................................B",
+			"B...P.....z.........z.z.......r..z......z.........b........B",
+			"B.........T.................................T..............B",
+			"B..........................................................B",
+			"B###########...#############...#############################B",
+			"B###########...#############...#############################B",
+			"B###########...#############...#############################B",
+		],
+	},
+	"gallery": {
+		"name": "PORTRAIT GALLERY", "grid": Vector2i(2, 0), "tier": 0,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B..............................................................B",
+			"B..N....N..........H...................H..........N....N.......B",
+			"B..............................................................B",
+			"B......=====.........====...........=====........=====.........B",
+			"B..............................................................B",
+			"B...c........................q......................c..........B",
+			"B..............................................................B",
+			"B..............=====...................====...................B",
+			"B..............................................................B",
+			"B..P.....z...........zz.......r...........zz..........r........B",
+			"B........T.....|....................|.................T........B",
+			"B..............................................................B",
+			"B#########...###########...#############...#####################B",
+			"B#########...###########...#############...#####################B",
+			"B#########...###########...#############...#####################B",
+		],
+	},
+	"chapel": {
+		"name": "CHAPEL OF ASH", "grid": Vector2i(3, 0), "tier": 1,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B................................................B",
+			"B...N...........H..............H..........N......B",
+			"B................................................B",
+			"B........====...............====.................B",
+			"B................................................B",
+			"B..c.......................q.................c....B",
+			"B................................................B",
+			"B..........|..........A............|.............B",
+			"B................................................B",
+			"B...P.......zz........r..z.....z......r..b........B",
+			"B......T................C...............T.........B",
+			"B................................................B",
+			"B#################...############################B",
+			"B#################...############################B",
+			"B#################...############################B",
+		],
+	},
+	"stair": {
+		"name": "GRAND STAIR", "grid": Vector2i(0, 1), "tier": 1,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B......................................B",
+			"B.................====.................B",
+			"B......................................B",
+			"B...........====..........====.........B",
+			"B......................................B",
+			"B......====.........T.........====.....B",
+			"B......................................B",
+			"B...c.......====..........====.......q.B",
+			"B......................................B",
+			"B..P....zz......z....r..r.......zz.....B",
+			"B....|..............................|..B",
+			"B......................................B",
+			"B#####################...##############B",
+			"B#####################...##############B",
+			"B#####################...##############B",
+		],
+	},
+	"crypt": {
+		"name": "UNDER-CRYPT", "grid": Vector2i(1, 1), "tier": 2,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B..............................................B",
+			"B...T......................................T...B",
+			"B..............................................B",
+			"B.......====....................====...........B",
+			"B..............................................B",
+			"B..c.....................q.................c....B",
+			"B..............................................B",
+			"B...........====..........====.................B",
+			"B..............................................B",
+			"B..P.....b......z..z....r.......zb.......z.....B",
+			"B.....|...................................|....B",
+			"B..............................................B",
+			"B###########...############...#################B",
+			"B###########...############...#################B",
+			"B###########...############...#################B",
+		],
+	},
+	"vault": {
+		"name": "SEALED VAULT", "grid": Vector2i(2, 1), "tier": 3,
+		"map": [
+			"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+			"B..............................................B",
+			"B..N..........H................H..........N....B",
+			"B..............................................B",
+			"B.......====....................====...........B",
+			"B..............................................B",
+			"B..w.......................c...............c...B",
+			"B..............................................B",
+			"B..........|..........A............|...........B",
+			"B..............................................B",
+			"B..P....b.......z..r....b.......z..r.......b...B",
+			"B......T................................T......B",
+			"B..............................................B",
+			"B#########...################...###############B",
+			"B#########...################...###############B",
+			"B#########...################...###############B",
+		],
+	},
 }
 
-const KINDS := ["walker", "walker", "walker", "runner", "runner", "brute"]
+## left/right door targets (both directions are listed)
+const LINKS := {
+	"hall": {"right": "gallery"},
+	"gallery": {"left": "hall", "right": "chapel"},
+	"chapel": {"left": "gallery"},
+	"stair": {"right": "crypt"},
+	"crypt": {"left": "stair", "right": "vault"},
+	"vault": {"left": "crypt"},
+}
 
-const DROPS := ["heart", "heart", "heart", "heart", "potion", "dagger", "knife", "sword", "whip"]
+## The castle grid, for the map screen. Unbuilt cells stay dark.
+const GRID := Vector2i(4, 2)
 
 
 static func room_ids() -> Array:
 	var out: Array = []
-	for r in ROOMS:
-		out.append(String(r["id"]))
+	for id: String in ROOMS:
+		out.append(id)
 	return out
 
 
 static func room_def(id: String, entry: String = "start") -> Dictionary:
-	var meta := {}
-	for r in ROOMS:
-		if String(r["id"]) == id:
-			meta = r
-			break
-	if meta.is_empty():
+	if not ROOMS.has(id):
 		return {}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(meta["seed"])
-	var width := int(meta["width"])
-	var tier := int(meta["tier"])
-	var doors: Dictionary = LINKS.get(id, {})
+	var meta: Dictionary = ROOMS[id]
+	var rows: Array = meta["map"]
+	var width := 0
+	for r: String in rows:
+		width = maxi(width, r.length())
 
 	var def := {
 		"id": id,
 		"name": String(meta["name"]),
-		"grid": Vector2i(int(meta["x"]), int(meta["y"])),
-		"tier": tier,
+		"grid": meta["grid"],
+		"tier": int(meta["tier"]),
 		"width": width,
-		"doors": doors,
+		"rows": rows,
+		"doors": LINKS.get(id, {}),
 		"entry": entry,
-		"ground": [],
-		"plats": [],
-		"blocks": [],
 		"spawns": [],
+		"props": [],
 		"candles": [],
+		"player_x": 2,
+		"coffin": null,
 	}
-
-	# ground runs with 2-3 tile pits
-	var x := 0
-	while x < width:
-		var run := rng.randi_range(9, 20)
-		var end: int = mini(width - 1, x + run)
-		def["ground"].append([x, end])
-		x = end + 1
-		if x >= width - 1:
-			break
-		x += 3 if rng.randf() < 0.25 else 2
-
-	# platforms
-	for i in range(int(meta["width"]) / 18.0):
-		var px := rng.randi_range(4, width - 9)
-		var row := rng.randi_range(11, 13)
-		def["plats"].append([px, row, rng.randi_range(2, 4)])
-
-	# stone cover
-	for i in rng.randi_range(1, 2 + tier):
-		var bx := rng.randi_range(6, width - 8)
-		def["blocks"].append([bx, 14, bx + rng.randi_range(1, 2), 15])
-
-	# zombies: budget grows with tier
-	var count := 9 + tier * 4
-	for i in count:
-		var zx := rng.randi_range(6, width - 6)
-		var kind = KINDS[rng.randi_range(0, KINDS.size() - 1)]
-		if tier >= 2 and rng.randf() < 0.35:
-			kind = "brute"
-		def["spawns"].append({"x": zx, "kind": kind})
-
-	# candles: one per ~18 tiles
-	var candle_n := int(width / 18.0)
-	for i in candle_n:
-		var cx := rng.randi_range(4, width - 5)
-		var drop = DROPS[rng.randi_range(0, DROPS.size() - 1)]
-		def["candles"].append({"x": cx, "drop": drop})
-
+	for y in range(rows.size()):
+		var line: String = rows[y]
+		for x in range(line.length()):
+			var ch := line[x]
+			match ch:
+				"z", "r", "b":
+					var kind: String = String({"z": "walker", "r": "runner", "b": "brute"}[ch])
+					def["spawns"].append({"x": x, "row": y, "kind": kind})
+				"c":
+					def["candles"].append({"x": x, "row": y - 1, "drop": "heart"})
+				"q":
+					def["candles"].append({"x": x, "row": y - 1, "drop": "potion"})
+				"w":
+					def["candles"].append({"x": x, "row": y - 1, "drop": "whip"})
+				"P":
+					def["player_x"] = x
+					def["player_row"] = y
+				"C":
+					def["coffin"] = {"x": x, "row": y}
+				"|", "T", "N", "H", "A":
+					def["props"].append({"x": x, "row": y, "kind": ch})
 	return def
 
 
-## Doors are placed a few tiles in from the edge so the player never spawns on
-## top of them.
 static func door_x(def: Dictionary, side: String) -> int:
 	if side == "left":
 		return 2
 	return int(def["width"]) - 3
+
+
+static func door_row(def: Dictionary) -> int:
+	return GROUND_ROW
 
 
 static func world_width(def: Dictionary) -> int:

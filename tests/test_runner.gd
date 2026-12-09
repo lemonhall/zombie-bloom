@@ -374,8 +374,8 @@ func _test_castle() -> void:
 	check(ids.size() == 6, "six rooms in the castle (%d)" % ids.size())
 
 	var links_ok := true
-	for r in CastleData.ROOMS:
-		var links: Dictionary = CastleData.LINKS.get(String(r["id"]), {})
+	for id: String in CastleData.ROOMS:
+		var links: Dictionary = CastleData.LINKS.get(id, {})
 		for side: String in links:
 			if not ids.has(String(links[side])):
 				links_ok = false
