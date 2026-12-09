@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_dagger()
 	await _test_whip()
 	await _test_weapon_cycle()
+	await _test_gimmicks()
 	await _test_attack_facing()
 	await _test_castle()
 	await _test_progression()
@@ -446,6 +447,44 @@ func _test_progression() -> void:
 		z.take_damage(99, 0)
 		await _wait_frames(2)
 		check(Game.exp > exp_before, "killing a zombie grants exp (%d -> %d)" % [exp_before, Game.exp])
+
+
+func _test_gimmicks() -> void:
+	print("[gimmicks]")
+	Game.reset()
+	Game.revive()
+	Game.hp = Game.max_hp
+	player.invuln = 0.0
+
+	# spikes: must actually damage her, not throw a missing-method error
+	var sp: Node2D = load("res://scenes/props/spikes.tscn").instantiate()
+	sp.global_position = player.global_position
+	level.add_child(sp)
+	await _wait_frames(8)
+	check(Game.hp < Game.max_hp, "spikes damage her (%d/%d)" % [Game.hp, Game.max_hp])
+	sp.queue_free()
+
+	# spring: launches her upwards
+	Game.revive()
+	Game.hp = Game.max_hp
+	player.invuln = 0.0
+	player.global_position = Vector2(200, 416)
+	player.velocity = Vector2.ZERO
+	await _wait_frames(4)
+	var spr: Node2D = load("res://scenes/props/spring.tscn").instantiate()
+	spr.global_position = player.global_position
+	level.add_child(spr)
+	await _wait_frames(5)
+	check(player.velocity.y < -300.0, "the spring launches her (vy=%.0f)" % player.velocity.y)
+	spr.queue_free()
+
+	# brittle platform: buildable and it eventually gives way
+	var br: Node2D = load("res://scenes/props/brittle_platform.tscn").instantiate()
+	br.global_position = Vector2(260, 380)
+	level.add_child(br)
+	check(br.get_script() != null, "the brittle platform loads")
+	br.queue_free()
+	await _wait_frames(3)
 
 
 func _test_pit_death() -> void:

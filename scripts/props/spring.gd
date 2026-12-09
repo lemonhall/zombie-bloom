@@ -43,9 +43,8 @@ func _on_body(body: Node2D) -> void:
 	if not body.is_in_group("player") or _cool > 0.0:
 		return
 	_cool = 0.35
-	body.velocity.y = -POWER
-	body.state = 2  # Player.State.JUMP
-	body.air_jumps = maxi(body.air_jumps, 1)
+	if body.has_method("bounce"):
+		body.bounce(POWER)
 	Sfx.play_varied("jump2", 0.15, -3.0)
 	var t := create_tween()
 	t.tween_property(_vis, "scale:y", 0.4, 0.06)

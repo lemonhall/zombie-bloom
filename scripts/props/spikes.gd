@@ -47,4 +47,6 @@ func _on_body(body: Node2D) -> void:
 	if not body.is_in_group("player") or _cool > 0.0:
 		return
 	_cool = 0.8
-	body.take_hit(Vector2(-32 if body.global_position.x > global_position.x else 32, -220))
+	# the player's damage entry point is take_damage(amount, from_x)
+	if body.has_method("take_damage"):
+		body.take_damage(1, global_position.x)

@@ -439,6 +439,16 @@ func _handle_hurt(delta: float) -> void:
 		state = State.FALL if not is_on_floor() else State.IDLE
 
 
+## Launched by a spring pad: no damage, just a lot of upwards speed.
+func bounce(power: float) -> void:
+	if state == State.DEAD:
+		return
+	velocity.y = -power
+	state = State.JUMP
+	air_jumps = maxi(air_jumps, 1)
+	_squash = 0.85
+
+
 func take_damage(amount: int, from_x: float) -> void:
 	if invuln > 0.0 or state == State.DEAD:
 		return
