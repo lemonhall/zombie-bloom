@@ -167,6 +167,7 @@ func _build_from_def() -> void:
 	_build_props()
 	_build_setpiece()
 	_build_gimmicks()
+	_build_light_pools()
 	_place_coffin()
 	_spawn_player_def()
 	_spawn_zombies()
@@ -219,6 +220,40 @@ func _build_setpiece() -> void:
 	var t := create_tween().set_loops()
 	t.tween_property(glow, "modulate:a", 0.65, 2.6)
 	t.tween_property(glow, "modulate:a", 0.35, 2.6)
+
+
+## Warm pools of light around every torch and candle, so a room reads as lit
+## rather than evenly grey.
+func _build_light_pools() -> void:
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.80, 0.48, 0.34))
+	grad.set_color(1, Color(1.0, 0.60, 0.30, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 192
+	gt.height = 192
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+
+	var spots: Array = []
+	for p: Dictionary in def.get("props", []):
+		if String(p["kind"]) == "T":
+			spots.append(Vector2(int(p["x"]) * TILE + TILE * 0.5, int(p["row"]) * TILE + TILE * 0.5 - 16))
+	for c: Dictionary in def.get("candles", []):
+		spots.append(Vector2(int(c["x"]) * TILE + TILE * 0.5, (int(c["row"]) + 1) * TILE - 30))
+
+	for pos in spots:
+		var s := Sprite2D.new()
+		s.texture = gt
+		s.position = pos
+		s.scale = Vector2(1.0, 1.0)
+		s.z_index = 2
+		s.modulate = Color(1, 1, 1, 0.85)
+		add_child(s)
+		var t := create_tween().set_loops()
+		t.tween_property(s, "modulate:a", 0.55, 0.9 + randf() * 0.6)
+		t.tween_property(s, "modulate:a", 0.95, 0.9 + randf() * 0.6)
 
 
 func _build_gimmicks() -> void:
@@ -323,7 +358,9 @@ func _make_tileset() -> TileSet:
 	ts.set_physics_layer_collision_mask(0, 0)
 
 	var src := TileSetAtlasSource.new()
-	src.texture = load("res://assets/hd/castle/tiles/atlas.png")
+	var zone := String(def.get("zone", "ground"))
+	var zone_atlas := "res://assets/hd/castle/zones/%s/atlas.png" % zone
+	src.texture = load(zone_atlas if ResourceLoader.exists(zone_atlas) else "res://assets/hd/castle/tiles/atlas.png")
 	src.texture_region_size = Vector2i(TILE, TILE)
 	var full := PackedVector2Array([
 		Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)])
@@ -353,17 +390,12 @@ func _build_background() -> void:
 	var sky := ParallaxLayer.new()
 	sky.motion_scale = Vector2.ZERO
 	var wall := TextureRect.new()
-	wall.texture = load("res://assets/hd/castle/bg/wall.png")
+	var zone := String(def.get("zone", "ground"))
+	var zone_wall := "res://assets/hd/castle/zones/%s/wall.png" % zone
+	wall.texture = load(zone_wall if ResourceLoader.exists(zone_wall) else "res://assets/hd/castle/bg/wall.png")
 	wall.size = Vector2(640, 360)
-	# each floor of the castle gets its own air
-	var tint: Color = {
-		"tower": Color(1.0, 0.94, 0.80),
-		"upper": Color(0.88, 0.84, 1.0),
-		"ground": Color(1.0, 0.98, 0.96),
-		"crypt": Color(0.74, 0.88, 0.94),
-		"abyss": Color(0.76, 0.66, 0.88),
-	}.get(String(def.get("zone", "ground")), Color.WHITE)
-	wall.modulate = tint
+	# the palette is baked into the per-floor wall art
+	wall.modulate = Color.WHITE
 	sky.add_child(wall)
 	pb.add_child(sky)
 
