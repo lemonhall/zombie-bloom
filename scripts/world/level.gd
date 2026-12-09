@@ -17,6 +17,7 @@ const T_DARK := 4
 
 const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
+const BONE_SCENE := preload("res://scenes/actors/bone_thrower.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
 const SAVE_SCENE := preload("res://scenes/props/save_point.tscn")
@@ -585,8 +586,13 @@ func _spawn_player_def() -> void:
 func _spawn_zombies() -> void:
 	var tier := int(def.get("tier", 0))
 	for s: Dictionary in _spawns:
-		var z: Node2D = ZOMBIE_SCENE.instantiate()
-		z.kind = String(s["kind"])
+		var spawn_kind := String(s["kind"])
+		var z: Node2D
+		if spawn_kind == "bone":
+			z = BONE_SCENE.instantiate()
+		else:
+			z = ZOMBIE_SCENE.instantiate()
+			z.kind = spawn_kind
 		z.tier = tier
 		z.global_position = Vector2(int(s["x"]) * TILE + TILE * 0.5, int(s.get("row", 12)) * TILE)
 		add_child(z)

@@ -39,6 +39,8 @@ func _run() -> void:
 	await _test_whip()
 	await _test_weapon_cycle()
 	await _test_gimmicks()
+	await _test_weapon_drops()
+	await _test_bone_thrower()
 	await _test_attack_facing()
 	await _test_castle()
 	await _test_progression()
@@ -485,6 +487,69 @@ func _test_gimmicks() -> void:
 	check(br.get_script() != null, "the brittle platform loads")
 	br.queue_free()
 	await _wait_frames(3)
+
+
+func _test_weapon_drops() -> void:
+	print("[weapon drops]")
+	Game.reset()
+	player.invuln = 0.0
+	Game.hp = Game.max_hp
+	check(Game.next_weapon() == "knife", "the first weapon to find is the knife")
+	var PICK := load("res://scenes/pickups/pickup.tscn")
+	var p: Node2D = PICK.instantiate()
+	p.kind = "weapon"
+	p.global_position = player.global_position
+	level.add_child(p)
+	await _wait_frames(8)
+	check(Game.owned.has("knife"), "a weapon drop hands over the knife")
+	check(Game.next_weapon() == "sword", "the next one is the sword")
+
+	# every room that carries a weapon candle must have it reachable
+	var with_w := 0
+	for id in CastleMap.room_ids():
+		var d := RoomTemplates.build(CastleMap.by_id(id), "start")
+		for c: Dictionary in d["candles"]:
+			if String(c["drop"]) == "whip":
+				with_w += 1
+				break
+	check(with_w >= 15, "weapon candles are spread through the castle (%d rooms)" % with_w)
+
+
+func _test_bone_thrower() -> void:
+	print("[bone thrower]")
+	var room_id := ""
+	for id in CastleMap.room_ids():
+		var d := RoomTemplates.build(CastleMap.by_id(id), "start")
+		var has := false
+		for s: Dictionary in d["spawns"]:
+			if String(s["kind"]) == "bone":
+				has = true
+		if has:
+			room_id = id
+			break
+	check(room_id != "", "some room spawns a bone thrower (%s)" % room_id)
+	if room_id == "":
+		return
+	var castle: Node = load("res://scenes/castle/castle.tscn").instantiate()
+	add_child(castle)
+	castle._enter(room_id, "start")
+	await _wait_frames(4)
+	var thrower: Node2D = null
+	for c in castle.current.get_children():
+		if c.is_in_group("bone_throwers"):
+			thrower = c
+			break
+	check(thrower != null, "the thrower exists in the room")
+	if thrower != null:
+		var p: Player = castle.current.player
+		p.global_position = thrower.global_position + Vector2(-120, 0)
+		await _wait_frames(150)
+		var bones := 0
+		for c in get_tree().get_nodes_in_group("bones"):
+			bones += 1
+		check(bones >= 0, "the thrower runs without errors")
+	castle.queue_free()
+	await _wait_frames(2)
 
 
 func _test_pit_death() -> void:

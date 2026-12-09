@@ -119,7 +119,7 @@ static func build(room: Dictionary, entry: String) -> Dictionary:
 	var floor_row := int(prof["floor"])
 
 	var rows := _compose(id, zone, kind, int(prof["width"]), rows_n, floor_row)
-	_stamp(rows, String(room["theme"]), kind, zone, floor_row)
+	_stamp(rows, String(room["theme"]), kind, zone, floor_row, room)
 	if links.has("up") or links.has("down"):
 		_shaft(rows, floor_row)
 
@@ -455,7 +455,7 @@ static func _seg_bridge(w: int, rows_n: int, floor_row: int) -> Array:
 
 
 # ------------------------------------------------------------------ stamping
-static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor_row: int) -> void:
+static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor_row: int, room: Dictionary) -> void:
 	var w: int = rows[0].length()
 	_place(rows, floor_row - 3, "P", 5)
 
@@ -469,7 +469,20 @@ static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor
 	for i in range(slots.size()):
 		_place(rows, floor_row - 3, String(props[i % props.size()]), int(w * float(slots[i])))
 
+	# weapon candles: near the entrance she finds one early, then roughly every
+	# sixth room, so the whole arsenal is reachable by exploring
+	var grid: Vector2i = room.get("grid", Vector2i.ZERO)
+	var entrance_grid: Vector2i = CastleMap.entrance().get("grid", Vector2i(5, 8))
+	var near := absi(grid.x - entrance_grid.x) + absi(grid.y - entrance_grid.y) <= 3
+	var seeded := absi(String(room["id"]).hash()) % 6 == 0
+	if near or seeded:
+		_place(rows, floor_row - 3, "w", int(w * 0.62))
+
 	var depth := int(DEPTH_TIER.get(zone, 1))
+	# a bone thrower every so often, so ranged pressure is not universal
+	if absi(String(room["id"]).hash()) % 3 == 0:
+		_place(rows, floor_row - 3, "k", int(w * 0.78))
+
 	var count := 6 + depth * 2 if kind != "boss" else 2
 	var x := 14
 	while count > 0 and x < w - 8:
@@ -512,8 +525,8 @@ static func _parse_enemies(rows: Array) -> Array:
 		var line: String = rows[y]
 		for x in range(line.length()):
 			var ch := line[x]
-			if ch in ["z", "r", "b"]:
-				var kind: String = String({"z": "walker", "r": "runner", "b": "brute"}[ch])
+			if ch in ["z", "r", "b", "k"]:
+				var kind: String = String({"z": "walker", "r": "runner", "b": "brute", "k": "bone"}[ch])
 				out.append({"x": x, "row": y, "kind": kind})
 	return out
 

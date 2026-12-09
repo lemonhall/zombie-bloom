@@ -61,6 +61,15 @@ func _apply() -> void:
 			Game.set_sub("dagger")
 			Game.add_hearts(5)
 			Sfx.play_varied("pickup", 0.02)
+		"weapon":
+			# a weapon candle hands over the next weapon she does not own yet
+			var next_w := Game.next_weapon()
+			if next_w != "":
+				Game.add_weapon(next_w)
+				Sfx.play_varied("clear", 1.05, -3.0)
+			else:
+				Game.add_hearts(4)
+				Sfx.play_varied("pickup", 0.06)
 		_:
 			if Weapons.DATA.has(kind):
 				Game.add_weapon(kind)

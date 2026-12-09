@@ -136,6 +136,14 @@ func add_weapon(id: String) -> void:
 
 
 ## Q cycles through every weapon picked up so far.
+## The next main weapon she has not picked up yet, in table order.
+func next_weapon() -> String:
+	for id: String in Weapons.ORDER:
+		if not owned.has(id):
+			return id
+	return ""
+
+
 func cycle_weapon() -> void:
 	if owned.size() <= 1:
 		return

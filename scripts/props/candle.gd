@@ -41,6 +41,8 @@ func take_damage(_amount: int, _from_x: float) -> void:
 	sprite.visible = false
 	Sfx.play_varied("hit", 0.25, -2.0)
 	var p: Node2D = PICKUP_SCENE.instantiate()
+	if drop == "weapon":
+		p.kind = "weapon"
 	p.kind = drop
 	p.global_position = global_position + Vector2(0, -6)
 	get_parent().add_child(p)
