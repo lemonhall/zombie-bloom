@@ -243,7 +243,7 @@ func _attack_query() -> void:
 	params.transform = hitbox.global_transform
 	params.collision_mask = 4
 	params.collide_with_bodies = true
-	params.collide_with_areas = false
+	params.collide_with_areas = true  # candles and breakables are Area2D
 	for hit in space.intersect_shape(params, 8):
 		var body: Object = hit.get("collider")
 		if body != null:
@@ -378,7 +378,9 @@ func kill_by_pit() -> void:
 
 
 func _post_move() -> void:
-	if state == State.HURT or state == State.DEAD:
+	# ATTACK owns the state until its timer ends; otherwise an air swing is
+	# clobbered by the FALL transition on the very same frame and never lands.
+	if state == State.HURT or state == State.DEAD or state == State.ATTACK:
 		return
 	if is_on_floor():
 		if state == State.JUMP or state == State.FALL:

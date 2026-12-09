@@ -21,6 +21,8 @@ const KIND := {
 	"brute": {"hp": 8, "speed": 38.0, "patrol": 20.0, "damage": 1},
 }
 
+const PICKUP_SCENE := preload("res://scenes/pickups/pickup.tscn")
+
 @export var kind: String = "walker"
 
 var state: State = State.PATROL
@@ -230,9 +232,26 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	shadow.visible = false
+	_drop_loot()
 	var t := create_tween()
 	t.tween_property(sprite, "modulate:a", 0.0, 0.7).set_delay(0.25)
 	t.tween_callback(queue_free)
+
+
+## Castlevania-adjacent: the horde itself is a source of hearts.
+func _drop_loot() -> void:
+	var roll := randf()
+	var drop := ""
+	if roll < 0.25:
+		drop = "heart"
+	elif roll < 0.33:
+		drop = "potion"
+	if drop == "":
+		return
+	var p: Node2D = PICKUP_SCENE.instantiate()
+	p.kind = drop
+	p.global_position = global_position + Vector2(0, -34)
+	get_parent().add_child(p)
 
 
 func _animate() -> void:

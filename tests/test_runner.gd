@@ -196,21 +196,33 @@ func _test_pickups() -> void:
 
 func _test_candle() -> void:
 	print("[candles]")
-	var spot := Vector2(1500, 512)
+	var spot := Vector2(60 * 32, 512)
 	var c: Node2D = load("res://scenes/props/candle.tscn").instantiate()
 	c.drop = "heart"
 	c.global_position = spot
 	level.add_child(c)
 	await _wait_frames(2)
-	c.take_damage(1, 0.0)
-	await _wait_frames(3)
+	check(level.get_tree().get_nodes_in_group("candles").size() > 0, "candles are in the level")
+
+	# real path: stand next to it and swing, exactly like a player would
+	player.global_position = spot + Vector2(-34, 0)
+	player.facing = 1
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	await _wait_frames(2)
+	player._begin_attack()
+	await _wait_frames(14)
+	check(not is_instance_valid(c), "a real swing shatters the candle")
+
 	var dropped := false
 	for p in get_tree().get_nodes_in_group("pickups"):
 		if p.global_position.distance_to(spot) < 48.0:
 			dropped = true
-	check(dropped, "candle drops a pickup next to itself")
-	check(level.get_tree().get_nodes_in_group("candles").size() > 0, "candles are in the level")
+	check(dropped, "the candle left a pickup behind")
 
+	# collection itself is covered by _test_pickups; here we only care that the
+	# break produced a collectable at the candle's feet.
 
 func _test_weapons() -> void:
 	print("[weapons]")
