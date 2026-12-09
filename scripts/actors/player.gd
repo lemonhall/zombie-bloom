@@ -1,14 +1,17 @@
 extends CharacterBody2D
 class_name Player
-## Girl: run / jump / slash. Feels first: coyote time, jump buffer,
-## variable jump height, attack lunge, i-frames, hit feedback.
+## Girl: run / jump / double jump / crouch / three-hit bat combo.
+## Feels first: coyote time, jump buffer, variable jump height, attack lunge,
+## i-frames, hit feedback.
 
 signal died
 signal struck(target: Node)
+signal shook(strength: float)
 
 enum State { IDLE, RUN, JUMP, FALL, ATTACK, HURT, DEAD }
 
 const WALK_SPEED := 190.0
+const CROUCH_SPEED := 78.0
 const GROUND_ACCEL := 1900.0
 const GROUND_FRICTION := 2600.0
 const AIR_ACCEL := 1300.0
@@ -17,16 +20,31 @@ const GRAVITY_DOWN := 2750.0
 const MAX_FALL := 860.0
 const JUMP_VELOCITY := -730.0
 const JUMP_CUT := 0.46
+const AIR_JUMPS := 1
+const AIR_JUMP_FACTOR := 0.86
 const COYOTE_TIME := 0.10
 const JUMP_BUFFER_TIME := 0.12
-const ATTACK_TIME := 0.22
-const ATTACK_WINDOW := Vector2(0.04, 0.14)
-const ATTACK_COOLDOWN := 0.06
-const ATTACK_LUNGE := 96.0
+const ATTACK_COOLDOWN := 0.05
+const COMBO_WINDOW := 0.45
 const INVULN_TIME := 1.1
 const HURT_TIME := 0.22
 const KNOCKBACK := Vector2(330.0, -310.0)
-const ATTACK_DAMAGE := 2
+const STAND_HEIGHT := 72.0
+const CROUCH_HEIGHT := 42.0
+
+## Three-hit bat combo. The last hit is the flying kick: heavier, farther,
+## and it shakes the camera.
+const COMBO := [
+	{"time": 0.20, "from": 0.04, "to": 0.12, "dmg": 2, "lunge": 96.0,
+		"arc": 0.34, "arc_y": -48.0, "arc_rot": 0.0, "anim": "attack", "hit_y": -40.0},
+	{"time": 0.22, "from": 0.05, "to": 0.13, "dmg": 2, "lunge": 70.0,
+		"arc": 0.38, "arc_y": -30.0, "arc_rot": 3.14159, "anim": "attack", "hit_y": -36.0},
+	{"time": 0.32, "from": 0.10, "to": 0.19, "dmg": 5, "lunge": 180.0,
+		"arc": 0.46, "arc_y": -44.0, "arc_rot": -1.2, "anim": "kick", "hit_y": -34.0},
+]
+
+const CROUCH_ATTACK := {"time": 0.24, "from": 0.05, "to": 0.14, "dmg": 3, "lunge": 56.0,
+	"arc": 0.30, "arc_y": -22.0, "arc_rot": 0.0, "anim": "crouch", "hit_y": -20.0}
 
 const SPRITE_SCALE := 0.5
 const SPRITE_OFFSET_Y := -49.0
@@ -38,14 +56,21 @@ var state: State = State.IDLE
 var facing := 1
 var coyote := 0.0
 var jump_buffer := 0.0
-var attack_t := 0.0
-var attack_cd := 0.0
 var invuln := 0.0
 var hurt_t := 0.0
 var hp: int = 3
+var crouching := false
+var air_jumps := AIR_JUMPS
+
 var _hit_ids: Dictionary = {}
 var _t := 0.0
 var _squash := 0.0
+var _spin_t := 0.0
+var _combo := 0
+var _combo_window := 0.0
+var _attack_t := 0.0
+var _attack_cd := 0.0
+var _cfg: Dictionary = {}
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var body_shape: CollisionShape2D = $Body
@@ -58,6 +83,7 @@ var _squash := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	hp = max_hp
+	body_shape.shape = body_shape.shape.duplicate()
 	sprite.sprite_frames = SpriteSheet.hero_frames()
 	sprite.play("idle")
 	sprite.modulate = Color(1.02, 1.02, 1.04)
@@ -73,15 +99,10 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	invuln = maxf(invuln - delta, 0.0)
-	attack_cd = maxf(attack_cd - delta, 0.0)
-	coyote = COYOTE_TIME if is_on_floor() else maxf(coyote - delta, 0.0)
-	jump_buffer = maxf(jump_buffer - delta, 0.0)
-	if Input.is_action_just_pressed("jump"):
-		jump_buffer = JUMP_BUFFER_TIME
-
+	_tick_timers(delta)
 	_apply_gravity(delta)
 	_handle_hurt(delta)
+	_handle_crouch()
 	_handle_attack(delta)
 
 	var axis := Input.get_axis("move_left", "move_right")
@@ -104,6 +125,21 @@ func _physics_process(delta: float) -> void:
 	_update_sprite_fx(delta)
 
 
+func _tick_timers(delta: float) -> void:
+	_t += delta
+	invuln = maxf(invuln - delta, 0.0)
+	_attack_cd = maxf(_attack_cd - delta, 0.0)
+	_spin_t = maxf(_spin_t - delta, 0.0)
+	if _combo_window > 0.0:
+		_combo_window -= delta
+		if _combo_window <= 0.0:
+			_combo = 0
+	coyote = COYOTE_TIME if is_on_floor() else maxf(coyote - delta, 0.0)
+	jump_buffer = maxf(jump_buffer - delta, 0.0)
+	if Input.is_action_just_pressed("jump"):
+		jump_buffer = JUMP_BUFFER_TIME
+
+
 func _apply_gravity(delta: float) -> void:
 	if is_on_floor():
 		return
@@ -112,9 +148,10 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _move_horizontal(axis: float, delta: float) -> void:
+	var top := CROUCH_SPEED if crouching else WALK_SPEED
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 	if absf(axis) > 0.05:
-		velocity.x = move_toward(velocity.x, axis * WALK_SPEED, accel * delta)
+		velocity.x = move_toward(velocity.x, axis * top, accel * delta)
 	else:
 		var friction := GROUND_FRICTION if is_on_floor() else accel * 0.6
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
@@ -122,32 +159,75 @@ func _move_horizontal(axis: float, delta: float) -> void:
 
 func _handle_jump() -> void:
 	if jump_buffer > 0.0 and coyote > 0.0:
-		velocity.y = JUMP_VELOCITY
-		jump_buffer = 0.0
-		coyote = 0.0
-		state = State.JUMP
-		Sfx.play_varied("jump", 0.08)
-		dust.restart()
-		dust.emitting = true
+		_ground_jump()
+	elif jump_buffer > 0.0 and air_jumps > 0 and state != State.HURT:
+		_air_jump()
 	elif Input.is_action_just_released("jump") and velocity.y < 0.0:
 		velocity.y *= JUMP_CUT
 
 
+func _ground_jump() -> void:
+	velocity.y = JUMP_VELOCITY
+	jump_buffer = 0.0
+	coyote = 0.0
+	air_jumps = AIR_JUMPS
+	state = State.JUMP
+	crouching = false
+	Sfx.play_varied("jump", 0.08)
+	dust.restart()
+	dust.emitting = true
+
+
+func _air_jump() -> void:
+	if air_jumps <= 0:
+		return
+	velocity.y = JUMP_VELOCITY * AIR_JUMP_FACTOR
+	jump_buffer = 0.0
+	air_jumps -= 1
+	state = State.JUMP
+	Sfx.play_varied("jump", 0.22)
+	_spin_t = 0.30
+	var tw := create_tween()
+	tw.tween_property(sprite, "rotation", -TAU * facing, 0.30).from(0.0)
+	tw.tween_callback(func() -> void: sprite.rotation = 0.0)
+
+
+func _handle_crouch() -> void:
+	var want := Input.is_action_pressed("crouch") and is_on_floor() \
+		and state != State.ATTACK and state != State.HURT
+	if want != crouching:
+		_set_crouch(want)
+
+
+func _set_crouch(on: bool) -> void:
+	crouching = on
+	var sh := body_shape.shape as RectangleShape2D
+	var target := CROUCH_HEIGHT if on else STAND_HEIGHT
+	if sh:
+		sh.size = Vector2(sh.size.x, target)
+	body_shape.position.y = -target * 0.5
+	if on and is_on_floor():
+		_squash = maxf(_squash, 0.5)
+
+
 func _handle_attack(delta: float) -> void:
-	if Input.is_action_just_pressed("attack") and attack_cd <= 0.0 and state != State.HURT and state != State.ATTACK:
+	if Input.is_action_just_pressed("attack") and _attack_cd <= 0.0 \
+			and state != State.HURT and state != State.ATTACK:
 		_begin_attack()
 
 	if state != State.ATTACK:
 		return
 
-	attack_t += delta
-	var active := attack_t >= ATTACK_WINDOW.x and attack_t <= ATTACK_WINDOW.y
-	if active:
-		hitbox.position.x = facing * 28.0
+	_attack_t += delta
+	if _attack_t >= float(_cfg["from"]) and _attack_t <= float(_cfg["to"]):
+		hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
 		_attack_query()
-	if attack_t >= ATTACK_TIME:
+	if _attack_t >= float(_cfg["time"]):
 		state = State.FALL if not is_on_floor() else State.IDLE
-		attack_cd = ATTACK_COOLDOWN
+		_attack_cd = ATTACK_COOLDOWN
+		if not crouching:
+			_combo = (_combo + 1) % COMBO.size()
+			_combo_window = COMBO_WINDOW
 
 
 ## Shape query instead of Area2D overlap cache: deterministic on the first
@@ -167,15 +247,23 @@ func _attack_query() -> void:
 
 
 func _begin_attack() -> void:
+	var step := _combo
+	if crouching:
+		_cfg = CROUCH_ATTACK
+		step = -1
+	else:
+		_cfg = COMBO[step]
 	state = State.ATTACK
-	attack_t = 0.0
+	_attack_t = 0.0
 	_hit_ids.clear()
-	hitbox.position = Vector2(facing * 28.0, -40.0)
-	sprite.play("attack")
+	hitbox.position = Vector2(facing * 28.0, float(_cfg["hit_y"]))
+	sprite.play(String(_cfg["anim"]))
+	_spawn_slash(_cfg)
 	Sfx.play_varied("swing", 0.15)
-	_spawn_slash()
-	# small forward lunge
-	velocity.x = facing * ATTACK_LUNGE
+	velocity.x = facing * float(_cfg["lunge"])
+	if step == 2:
+		Sfx.play_varied("hit", 0.05)
+		shook.emit(2.6)
 
 
 func _try_hit(target: Node) -> void:
@@ -185,7 +273,7 @@ func _try_hit(target: Node) -> void:
 	if _hit_ids.has(id):
 		return
 	_hit_ids[id] = true
-	target.take_damage(ATTACK_DAMAGE, global_position.x)
+	target.take_damage(int(_cfg.get("dmg", 2)), global_position.x)
 	struck.emit(target)
 	Sfx.play_varied("hit", 0.15)
 
@@ -250,6 +338,7 @@ func _post_move() -> void:
 		if state == State.JUMP or state == State.FALL:
 			state = State.IDLE
 			_squash = 1.0
+			air_jumps = AIR_JUMPS
 			dust.restart()
 			dust.emitting = true
 	else:
@@ -263,13 +352,15 @@ func _animate(axis: float) -> void:
 		State.HURT:
 			_play_if_not("hurt")
 		State.ATTACK:
-			_play_if_not("attack")
+			_play_if_not(String(_cfg.get("anim", "attack")))
 		State.JUMP:
 			_play_if_not("jump")
 		State.FALL:
 			_play_if_not("fall")
 		_:
-			if absf(axis) > 0.1:
+			if crouching:
+				_play_if_not("crouch")
+			elif absf(axis) > 0.1:
 				_play_if_not("walk")
 			else:
 				_play_if_not("idle")
@@ -278,8 +369,9 @@ func _animate(axis: float) -> void:
 
 
 func _play_if_not(anim: String) -> void:
-	if sprite.animation != anim:
-		sprite.play(anim)
+	if sprite.sprite_frames.has_animation(anim):
+		if sprite.animation != anim:
+			sprite.play(anim)
 
 
 func _blink() -> void:
@@ -295,11 +387,14 @@ func _update_shadow() -> void:
 
 
 ## Secondary motion on top of the pose frames: run bob, air stretch, landing
-## squash, velocity lean. This is what keeps a 2-frame run from reading as a
-## slide.
+## squash, crouch sink, velocity lean.
 func _update_sprite_fx(delta: float) -> void:
-	_t += delta
 	_squash = maxf(_squash - delta * 7.0, 0.0)
+
+	if _spin_t > 0.0:
+		sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
+		sprite.position = Vector2(0.0, SPRITE_OFFSET_Y)
+		return
 
 	var sx := 1.0
 	var sy := 1.0
@@ -314,6 +409,8 @@ func _update_sprite_fx(delta: float) -> void:
 	elif state == State.FALL:
 		sy = 1.03
 		sx = 0.99
+	elif crouching:
+		sy = 0.98
 
 	if _squash > 0.0:
 		sy *= 1.0 - 0.16 * _squash
@@ -328,17 +425,20 @@ func _update_sprite_fx(delta: float) -> void:
 	sprite.rotation = lean * (1.0 if is_on_floor() else 1.7)
 
 
-func _spawn_slash() -> void:
+func _spawn_slash(cfg: Dictionary) -> void:
 	var s := Sprite2D.new()
 	s.texture = SLASH_TEX
-	s.position = Vector2(facing * 42.0, -48.0)
+	s.position = Vector2(facing * 42.0, float(cfg.get("arc_y", -48.0)))
 	s.z_index = 2
-	s.flip_h = facing > 0
-	s.scale = Vector2(0.30, 0.30)
+	# the crescent bulges toward +x, so it must be mirrored when she faces right
+	s.flip_h = facing < 0
+	s.rotation = float(cfg.get("arc_rot", 0.0))
+	var base: float = float(cfg.get("arc", 0.34))
+	s.scale = Vector2(base * 0.85, base * 0.85)
 	s.modulate = Color(0.9, 0.97, 1.0, 0.0)
 	add_child(s)
 	var tw := create_tween()
 	tw.tween_property(s, "modulate:a", 0.85, 0.04)
-	tw.parallel().tween_property(s, "scale", Vector2(0.50, 0.50), 0.16)
+	tw.parallel().tween_property(s, "scale", Vector2(base * 1.45, base * 1.45), 0.16)
 	tw.tween_property(s, "modulate:a", 0.0, 0.12)
 	tw.tween_callback(s.queue_free)

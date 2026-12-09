@@ -23,6 +23,7 @@ func _register_input() -> void:
 		"move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE, KEY_W, KEY_UP, KEY_Z],
 		"attack": [KEY_J, KEY_K, KEY_X],
+		"crouch": [KEY_S, KEY_DOWN],
 		"restart": [KEY_R],
 		"pause": [KEY_ESCAPE],
 	}
@@ -35,7 +36,7 @@ func _register_input() -> void:
 			InputMap.action_add_event(action, ev)
 	# gamepad: d-pad + A/B
 	var pad := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT,
-		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X}
+		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "crouch": JOY_BUTTON_DPAD_DOWN}
 	for action: String in pad:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)

@@ -212,6 +212,7 @@ func _spawn_player() -> void:
 	player.global_position = Vector2(3 * TILE, GROUND_ROW * TILE)
 	add_child(player)
 	player.died.connect(_on_player_died)
+	player.shook.connect(_on_player_shook)
 
 
 func _spawn_zombies() -> void:
@@ -270,3 +271,8 @@ func _on_exit_body(body: Node2D) -> void:
 func _on_player_died() -> void:
 	if camera and camera.has_method("shake"):
 		camera.shake(3.0, 0.35)
+
+
+func _on_player_shook(strength: float) -> void:
+	if camera and camera.has_method("shake"):
+		camera.shake(strength, 0.18)

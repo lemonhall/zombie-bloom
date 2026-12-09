@@ -42,7 +42,8 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 ## 美术管线
 
 - 主角是 **OFOX 出图的动漫立绘**（透明底），`tools/build_hero_frames.py` 把各姿势裁切、按同一缩放比缩到 176px 高、**底边对齐**装进 220×200 画布。
-- 现有姿势：`hero_idle`、`hero_run_00/01`（正步/反步）、`hero_jump_00`、`hero_fall_00`、`hero_hurt_00`、`hero_attack_00`。加新姿势 = 出图 → 在 `SOURCES` 里加一行 → 重跑脚本。
+- 现有姿势：`hero_idle`、`hero_run_00/01`、`hero_jump_00`、`hero_fall_00`、`hero_hurt_00`、`hero_attack_00`、`hero_kick_00`、`hero_crouch_00`。加新姿势 = 出图 → 在 `SOURCES` 里加一行 → 重跑脚本。
+- **尺寸归一化**：不要按 bbox 高度缩放（跑姿的拖腿、跳姿的举棒会把 bbox 撑长，人就会变大）。`SOURCES` 里每个姿势有独立的 k，按"头身比接近 idle"手调；改完用 `res://tests/pose_sheet.tscn` 出一张游戏同尺度的对照图核对。自动测头/测脸都不稳（头发高光、奶白衣领都会误判），别再走那条路。
 - 二段运动在 `player.gd::_update_sprite_fx`：跑动起伏、空中拉伸、落地挤压、按速度倾斜。
 - 挥击弧光由 `tools/build_slash.py` 生成，运行时实例化并淡出。
 - 僵尸是 **程序化剪影**：`tools/build_hd_assets.py` 用关节角度算姿态，画胶囊体 + 月光蓝描边 + 红眼，3 种体型 × 6 帧。
@@ -52,9 +53,12 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 
 ## 代码约定
 
-- 主角手感参数集中在 `player.gd` 顶部常量；跳跃高度 ≈3.9 格（124px），2 格坑必然能过。
+- 主角手感参数集中在 `player.gd` 顶部常量；跳跃高度 ≈3.9 格（124px），2 格坑必然能过。二段跳 `AIR_JUMPS=1`，落地重置。
+- 三连击配置在 `player.gd::COMBO`（每段的时长、判定窗口、伤害、位移、弧光）。`CROUCH_ATTACK` 是蹲下时的低扫。加招式改这两张表。
+- 蹲下靠 `crouching` 布尔 + 碰撞盒高度切换（`_set_crouch`），不是独立 State——避免状态机分支爆炸。
 - 攻击判定用 `PhysicsShapeQueryParameters2D` 直查（`_attack_query`），不要改回 Area2D 重叠缓存——开启 monitoring 的那一帧查不到，会漏刀。
 - 攻击有 `state != State.ATTACK` 的互斥判断：连按不能重置攻击计时，否则判定窗口永远打不开。
+- 挥击弧光的 `flip_h = facing < 0`：贴图月牙朝 +x，朝左时不用翻。
 - 木平台是单向碰撞（能跳上去、能从下方穿过），见 `level.gd::_make_tileset`。
 - 关卡是数据：`level.gd` 里 `_ground/_plat/_rect/_spawns`，改关卡只改这一段。
 - 不用 `python -c "..."` 在 PowerShell 里做多行替换（引号会被吃掉），写 `.py` 到 `tools/` 再跑。

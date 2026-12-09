@@ -21,8 +21,9 @@ E:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --path E:
 | 键 | 动作 |
 | --- | --- |
 | A / D 或 ← → | 左右移动 |
-| Space / W / Z | 跳（长按跳更高） |
-| J / K / X | 挥棒 |
+| S 或 ↓ | 下蹲（可蹲行；蹲下攻击是低扫） |
+| Space / W / Z | 跳，空中再按一次＝二段跳（带空翻） |
+| J / K / X | 攻击：三连击 挥棒 → 反手 → 飞踢（伤害 2 / 2 / 5） |
 | R | 结算后重开 |
 
 ## 现状
@@ -41,8 +42,9 @@ E:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --path E:
 
 ## 资源与动作
 
-- 主角：OFOX 生成立绘，7 个姿势（idle / run×2 / jump / fall / hurt / attack），`assets/art/` 存原图，`tools/build_hero_frames.py` 生成游戏用图。
+- 主角：OFOX 生成立绘，9 个姿势（idle / run×2 / jump / fall / hurt / attack / kick / crouch），`assets/art/` 存原图，`tools/build_hero_frames.py` 生成游戏用图。
+- 尺寸归一化：每个姿势按"头身比"单独定缩放（`SOURCES` 里的 k），避免跑动时人变大。
 - 二段运动：跑动起伏、空中拉伸、落地挤压、速度倾斜、跑速联动帧率。
-- 挥击有弧光，死亡是倒地旋转 + 渐隐。
+- 三连击每段有不同的判定高度、伤害、弧光形状与位移。
 - 僵尸与环境：程序化生成，`tools/build_hd_assets.py`。
 - 素材授权：Ninja Adventure 的音效为 CC0。

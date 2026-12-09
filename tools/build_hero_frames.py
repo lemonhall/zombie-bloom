@@ -23,12 +23,14 @@ POSES = [
 # source dir, animation name, uniform scale vs the idle pose
 SOURCES = [
     ("hero_b", "hero_idle", 1.00),
-    ("hero_run", "hero_run_00", 1.06),
-    ("hero_run_b", "hero_run_01", 1.06),
-    ("hero_jump", "hero_jump_00", 1.10),
-    ("hero_fall", "hero_fall_00", 1.10),
-    ("hero_hurt", "hero_hurt_00", 1.06),
-    ("hero_attack", "hero_attack_00", 1.02),
+    ("hero_run", "hero_run_00", 0.76),
+    ("hero_run_b", "hero_run_01", 0.76),
+    ("hero_jump", "hero_jump_00", 0.90),
+    ("hero_fall", "hero_fall_00", 0.93),
+    ("hero_hurt", "hero_hurt_00", 1.00),
+    ("hero_attack", "hero_attack_00", 0.98),
+    ("hero_kick", "hero_kick_00", 0.80),
+    ("hero_crouch", "hero_crouch_00", 0.85),
 ]
 
 

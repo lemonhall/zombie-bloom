@@ -29,6 +29,9 @@ func _run() -> void:
 	_test_level_geometry()
 	await _test_attack_hits()
 	await _test_kill_count()
+	await _test_combo()
+	await _test_crouch()
+	await _test_double_jump()
 	await _test_pit_death()
 
 
@@ -103,6 +106,67 @@ func _test_kill_count() -> void:
 	await get_tree().physics_frame
 	check(victim.state == Zombie.State.DEAD, "lethal damage kills zombie")
 	check(Game.kills == before + 1, "kill counter incremented (%d)" % Game.kills)
+
+
+func _test_combo() -> void:
+	print("[combo]")
+	player.global_position = Vector2(200, 512)
+	await get_tree().physics_frame
+	player._combo = 0
+	player._begin_attack()
+	check(String(player._cfg["anim"]) == "attack", "hit 1 uses the bat")
+	await _wait_frames(14)
+	check(player._combo == 1, "combo advanced to hit 2 (got %d)" % player._combo)
+	player._combo_window = 0.4
+	player._begin_attack()
+	check(int(player._cfg["dmg"]) == 2, "hit 2 is a light swing")
+	await _wait_frames(14)
+	player._combo_window = 0.4
+	player._begin_attack()
+	check(String(player._cfg["anim"]) == "kick", "hit 3 is the kick")
+	check(int(player._cfg["dmg"]) > 2, "hit 3 hits harder (%d)" % int(player._cfg["dmg"]))
+	await _wait_frames(24)
+
+
+func _test_crouch() -> void:
+	print("[crouch]")
+	var stand_h := (player.body_shape.shape as RectangleShape2D).size.y
+	Input.action_press("crouch")
+	await _wait_frames(3)
+	var crouch_h := (player.body_shape.shape as RectangleShape2D).size.y
+	check(crouch_h < stand_h, "crouch shrinks the hitbox (%.0f -> %.0f)" % [stand_h, crouch_h])
+	check(player.crouching, "crouch state is active while held")
+	player._begin_attack()
+	check(String(player._cfg["anim"]) == "crouch", "crouch attack has its own move")
+	check(float(player._cfg["hit_y"]) > -30.0, "crouch attack sweeps low")
+	await _wait_frames(18)
+	Input.action_release("crouch")
+	await _wait_frames(3)
+	check((player.body_shape.shape as RectangleShape2D).size.y == stand_h, "standing restores the hitbox")
+
+
+func _test_double_jump() -> void:
+	print("[jump]")
+	player.global_position = Vector2(260, 512)
+	player.velocity = Vector2.ZERO
+	for i in range(6):
+		await get_tree().physics_frame
+	check(player.air_jumps == Player.AIR_JUMPS, "air jump is charged on the ground")
+	player._ground_jump()
+	await get_tree().physics_frame
+	var first_vy := player.velocity.y
+	player._air_jump()
+	await get_tree().physics_frame
+	check(player.velocity.y < 0.0, "second jump pushes upward")
+	check(player.velocity.y > first_vy, "second jump is weaker than the first")
+	check(player.air_jumps == 0, "air jump is consumed")
+	player._air_jump()
+	check(player.air_jumps == 0, "no third jump")
+
+
+func _wait_frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
 
 
 func _test_pit_death() -> void:
