@@ -18,6 +18,8 @@ const T_DARK := 4
 const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const BONE_SCENE := preload("res://scenes/actors/bone_thrower.tscn")
+const CHARGER_SCENE := preload("res://scenes/actors/charger.tscn")
+const ROCK_TRAP_SCENE := preload("res://scenes/props/rock_trap.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
 const SAVE_SCENE := preload("res://scenes/props/save_point.tscn")
@@ -375,7 +377,7 @@ func _build_gimmicks() -> void:
 		var line: String = map[y]
 		for x in range(line.length()):
 			var ch := line[x]
-			if not (ch in ["m", "h", "D", "S", "^", "x"]):
+			if not (ch in ["m", "h", "D", "S", "^", "x", "o"]):
 				continue
 			if x < 12:
 				# never put a hazard or a platform on top of the spawn corner
@@ -404,6 +406,10 @@ func _build_gimmicks() -> void:
 					var s: Node2D = SPRING_SCENE.instantiate()
 					s.position = pos
 					add_child(s)
+				"o":
+					var rock_trap: Node2D = ROCK_TRAP_SCENE.instantiate()
+					rock_trap.position = pos
+					add_child(rock_trap)
 				"^", "x":
 					var k: Node2D = SPIKES_SCENE.instantiate()
 					k.position = pos
@@ -590,6 +596,8 @@ func _spawn_zombies() -> void:
 		var z: Node2D
 		if spawn_kind == "bone":
 			z = BONE_SCENE.instantiate()
+		elif spawn_kind == "charger":
+			z = CHARGER_SCENE.instantiate()
 		else:
 			z = ZOMBIE_SCENE.instantiate()
 			z.kind = spawn_kind

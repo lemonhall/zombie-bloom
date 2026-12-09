@@ -479,9 +479,14 @@ static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor
 		_place(rows, floor_row - 3, "w", int(w * 0.62))
 
 	var depth := int(DEPTH_TIER.get(zone, 1))
-	# a bone thrower every so often, so ranged pressure is not universal
-	if absi(String(room["id"]).hash()) % 3 == 0:
+	# ranged and charging pressure, each on its own cadence
+	var seed_id := absi(String(room["id"]).hash())
+	if seed_id % 3 == 0:
 		_place(rows, floor_row - 3, "k", int(w * 0.78))
+	if seed_id % 4 == 1:
+		_place(rows, floor_row - 3, "K", int(w * 0.55))
+	if seed_id % 5 == 2:
+		_place(rows, 2, "o", int(w * 0.7))
 
 	var count := 6 + depth * 2 if kind != "boss" else 2
 	var x := 14
@@ -525,8 +530,8 @@ static func _parse_enemies(rows: Array) -> Array:
 		var line: String = rows[y]
 		for x in range(line.length()):
 			var ch := line[x]
-			if ch in ["z", "r", "b", "k"]:
-				var kind: String = String({"z": "walker", "r": "runner", "b": "brute", "k": "bone"}[ch])
+			if ch in ["z", "r", "b", "k", "K"]:
+				var kind: String = String({"z": "walker", "r": "runner", "b": "brute", "k": "bone", "K": "charger"}[ch])
 				out.append({"x": x, "row": y, "kind": kind})
 	return out
 

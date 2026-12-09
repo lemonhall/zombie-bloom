@@ -21,13 +21,13 @@ func _ready() -> void:
 
 	# a pale silhouette keeps the enemy language but reads as "skeleton"
 	sprite = AnimatedSprite2D.new()
-	sprite.sprite_frames = SpriteSheet.zombie_frames("walker")
-	sprite.modulate = Color(0.92, 0.94, 0.86)
+	sprite.sprite_frames = SpriteSheet.skeleton_frames()
+	sprite.modulate = Color(1, 1, 1)
 	sprite.scale = Vector2(0.5, 0.5)
 	sprite.position = Vector2(0, -49)
 	add_child(sprite)
-	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("walk"):
-		sprite.play("walk")
+	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("idle"):
+		sprite.play("idle")
 	elif sprite.sprite_frames != null and sprite.sprite_frames.get_animation_names().size() > 0:
 		sprite.play(sprite.sprite_frames.get_animation_names()[0])
 
@@ -69,6 +69,8 @@ func _throw(target: Node2D) -> void:
 	add_child(bone)
 	var to := (target.global_position + Vector2(0, -28)) - bone.global_position
 	bone.launch(to, _facing)
+	if sprite and sprite.sprite_frames and sprite.sprite_frames.has_animation("throw"):
+		sprite.play("throw")
 	Sfx.play_varied("swing", 0.2, -6.0)
 
 

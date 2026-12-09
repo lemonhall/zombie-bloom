@@ -93,3 +93,21 @@ static func _add(sf: SpriteFrames, name: String, frames: Array, fps: float, loop
 	# a texture-less animation breaks playback, so mirror the first one
 	if sf.get_frame_count(name) == 0:
 		sf.remove_animation(name)
+
+
+const SKELETON_DIR := "res://assets/hd/skeleton"
+
+
+## Bone thrower frames: idle, throw, hurt, dead.
+static func skeleton_frames() -> SpriteFrames:
+	var f := _seq(SKELETON_DIR + "/bone", 6, null)
+	var sf := SpriteFrames.new()
+	_clear(sf)
+	if f.is_empty():
+		push_warning("no skeleton frames")
+		return sf
+	_add(sf, "idle", [f[0], f[1]], 2.0, true)
+	_add(sf, "throw", [f[2], f[3]], 9.0, false)
+	_add(sf, "hurt", [f[4]], 6.0, false)
+	_add(sf, "dead", [f[5]], 4.0, false)
+	return sf
