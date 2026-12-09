@@ -168,6 +168,7 @@ func _build_from_def() -> void:
 	_build_setpiece()
 	_build_gimmicks()
 	_build_light_pools()
+	_build_foreground()
 	_place_coffin()
 	_spawn_player_def()
 	_spawn_zombies()
@@ -224,6 +225,115 @@ func _build_setpiece() -> void:
 
 ## Warm pools of light around every torch and candle, so a room reads as lit
 ## rather than evenly grey.
+## Arches, vaults and girders between the wall and the play area.
+func _build_structure() -> void:
+	var zone := String(def.get("zone", "ground"))
+	var pb := ParallaxBackground.new()
+	pb.name = "Structure"
+	add_child(pb)
+	var layer := ParallaxLayer.new()
+	layer.motion_scale = Vector2(0.55, 0.0)
+	pb.add_child(layer)
+
+	var floor_y := _floor_row * TILE
+	var w := cols * TILE
+
+	match zone:
+		"upper", "ground":
+			var tex: Texture2D = load("res://assets/hd/castle/structure/arch.png")
+			var x := 120
+			while x < w - 120:
+				var s := Sprite2D.new()
+				s.texture = tex
+				s.centered = false
+				s.position = Vector2(x, floor_y - tex.get_height())
+				s.modulate = Color(0.62, 0.62, 0.70, 0.85)
+				layer.add_child(s)
+				x += 236
+		"crypt":
+			var tex: Texture2D = load("res://assets/hd/castle/structure/vault.png")
+			var x := 40
+			while x < w:
+				var s := Sprite2D.new()
+				s.texture = tex
+				s.centered = false
+				s.position = Vector2(x, floor_y - 4 * TILE - tex.get_height() * 0.5)
+				s.modulate = Color(0.58, 0.58, 0.66, 0.9)
+				layer.add_child(s)
+				x += 128
+		_:
+			var tex: Texture2D = load("res://assets/hd/castle/structure/girder.png")
+			var x := 30
+			while x < w:
+				var s := Sprite2D.new()
+				s.texture = tex
+				s.centered = false
+				s.position = Vector2(x, floor_y - 9 * TILE)
+				s.modulate = Color(0.60, 0.62, 0.72, 0.9)
+				layer.add_child(s)
+				x += 160
+			var chain_tex: Texture2D = load("res://assets/hd/castle/structure/chain.png")
+			var cx := 90
+			while cx < w:
+				var c := Sprite2D.new()
+				c.texture = chain_tex
+				c.centered = false
+				c.position = Vector2(cx, floor_y - 10 * TILE)
+				c.modulate = Color(0.5, 0.5, 0.6, 0.8)
+				layer.add_child(c)
+				cx += 210
+
+
+## Dark columns, chains and swinging lamps in front of the play area: the layer
+## that makes the room feel like it has depth.
+func _build_foreground() -> void:
+	var pb := ParallaxBackground.new()
+	pb.name = "Foreground"
+	add_child(pb)
+	var layer := ParallaxLayer.new()
+	layer.motion_scale = Vector2(1.3, 0.0)
+	pb.add_child(layer)
+
+	var floor_y := _floor_row * TILE
+	var w := cols * TILE
+
+	var col_tex: Texture2D = load("res://assets/hd/castle/structure/column.png")
+	var x := 300
+	while x < w:
+		var s := Sprite2D.new()
+		s.texture = col_tex
+		s.centered = false
+		s.position = Vector2(x, floor_y - col_tex.get_height() + 40)
+		s.modulate = Color(1, 1, 1, 0.92)
+		layer.add_child(s)
+		x += 420
+
+	var chain_tex: Texture2D = load("res://assets/hd/castle/structure/chain.png")
+	var cx := 520
+	while cx < w:
+		var c := Sprite2D.new()
+		c.texture = chain_tex
+		c.centered = false
+		c.position = Vector2(cx, floor_y - 11 * TILE)
+		c.modulate = Color(1, 1, 1, 0.55)
+		layer.add_child(c)
+		cx += 560
+
+	var lamp_tex: Texture2D = load("res://assets/hd/castle/structure/lamp.png")
+	var lx := 700
+	while lx < w:
+		var lamp := Sprite2D.new()
+		lamp.texture = lamp_tex
+		lamp.centered = false
+		lamp.position = Vector2(lx, floor_y - 8 * TILE)
+		lamp.modulate = Color(1, 1, 1, 0.85)
+		layer.add_child(lamp)
+		var t := create_tween().set_loops()
+		t.tween_property(lamp, "rotation", 0.06, 1.8).set_trans(Tween.TRANS_SINE)
+		t.tween_property(lamp, "rotation", -0.06, 1.8).set_trans(Tween.TRANS_SINE)
+		lx += 760
+
+
 func _build_light_pools() -> void:
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1.0, 0.80, 0.48, 0.34))
