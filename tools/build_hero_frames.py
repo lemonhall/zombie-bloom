@@ -60,12 +60,17 @@ def main() -> None:
     base = load(os.path.join(ART, "hero_b", "image-0.png"))
     base_h = 176.0
 
-    for folder, name, k in SOURCES:
+    for entry in SOURCES:
+        folder, name, k = entry[0], entry[1], entry[2]
+        mirror = len(entry) > 3 and entry[3]
         src = os.path.join(ART, folder, "image-0.png")
         if not os.path.exists(src):
             print("missing", src)
             continue
         im = load(src)
+        # some generations face right while the rest face left; normalise them
+        if mirror:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
         target_h = base_h * k
         scale = target_h / im.height
         w = max(1, int(round(im.width * scale)))
@@ -82,8 +87,8 @@ def main() -> None:
 
     # strip preview on a light background to check scale consistency
     strip = Image.new("RGBA", (CANVAS[0] * len(SOURCES), CANVAS[1]), (30, 32, 46, 255))
-    for i, (_, name, _) in enumerate(SOURCES):
-        p = os.path.join(OUT, name + ".png")
+    for i, entry in enumerate(SOURCES):
+        p = os.path.join(OUT, entry[1] + ".png")
         if os.path.exists(p):
             strip.alpha_composite(Image.open(p), (i * CANVAS[0], 0))
     strip.convert("RGB").save(r"E:\development\zombie-bloom\.preview\hero_poses.png")

@@ -11,7 +11,6 @@ var _frames: Array[Texture2D] = []
 
 func _ready() -> void:
 	z_index = 3
-	scale = Vector2(SCALE, SCALE)
 	centered = false
 	for i in range(6):
 		var p := "res://assets/hd/items/whip_%d.png" % i

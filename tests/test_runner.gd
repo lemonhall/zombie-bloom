@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_dagger()
 	await _test_whip()
 	await _test_weapon_cycle()
+	await _test_attack_facing()
 	await _test_pit_death()
 
 
@@ -337,6 +338,24 @@ func _test_weapon_cycle() -> void:
 	else:
 		atlas_path = walk_tex.resource_path
 	check(atlas_path.contains("bare_run"), "run frames are weapon-agnostic (%s)" % atlas_path)
+
+
+func _test_attack_facing() -> void:
+	print("[facing]")
+	player.global_position = Vector2(2400, 512)
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player._combo = 0
+	player.facing = 1
+	player._begin_attack()
+	check(player.sprite.flip_h == true, "swing facing right mirrors the sprite")
+	await _wait_frames(20)
+	player.state = Player.State.IDLE
+	player._attack_cd = 0.0
+	player.facing = -1
+	player._begin_attack()
+	check(player.sprite.flip_h == false, "swing facing left does not mirror the sprite")
+	await _wait_frames(20)
 
 
 func _test_pit_death() -> void:

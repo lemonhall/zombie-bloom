@@ -51,6 +51,7 @@ const SPRITE_OFFSET_Y := -49.0
 const SLASH_TEX := preload("res://assets/hd/fx/slash.png")
 const DAGGER_SCENE := preload("res://scenes/combat/dagger.tscn")
 const LASH_SCENE := preload("res://scenes/combat/whip_lash.tscn")
+const LASH_SCALE := 0.85
 const WEAPON_ARC := {
 	"bat": Color(0.90, 0.97, 1.00),
 	"knife": Color(0.72, 0.90, 1.00),
@@ -293,6 +294,8 @@ func _begin_attack() -> void:
 	_apply_weapon(_cfg)
 	_atk_step = step
 	state = State.ATTACK
+	# the swing keeps one facing for its whole duration, so lock it in now
+	sprite.flip_h = facing > 0
 	_attack_t = 0.0
 	_hit_ids.clear()
 	var w: Dictionary = Weapons.get_weapon(Game.weapon)
@@ -576,7 +579,7 @@ func _update_sprite_fx(delta: float) -> void:
 func _spawn_lash() -> void:
 	var l: Sprite2D = LASH_SCENE.instantiate()
 	# texture runs handle(left) -> tip(right); mirror only when she faces left
-	l.flip_h = facing < 0
+	l.scale = Vector2(LASH_SCALE * (1.0 if facing > 0 else -1.0), LASH_SCALE)
 	# grip sits in her raised hand: canvas (150,62) mirrored by flip_h
 	l.position = Vector2(-facing * 20.0, -68.0)
 	l.rotation = 0.12 * facing
