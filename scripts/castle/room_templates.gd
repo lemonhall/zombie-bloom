@@ -107,6 +107,7 @@ static func build(room: Dictionary, entry: String) -> Dictionary:
 		"candles": _parse_candles(rows),
 		"props": _parse_props(rows),
 		"coffin": _find(rows, "C"),
+		"setpiece": setpiece_for(String(room["name"])),
 	}
 	return def
 
@@ -406,3 +407,29 @@ static func _find(rows: Array, ch: String) -> Variant:
 		if x >= 0:
 			return {"x": x, "row": y}
 	return null
+
+## The room's name decides its landmark. This is the "one memorable thing per
+## room" rule: a belfry gets a bell, a library gets shelves, a chapel an organ.
+const SETPIECE_RULES := [
+	["gear", ["gear", "clock", "pendulum", "windlass", "clockwork", "cog"]],
+	["bell", ["bell", "belfry", "chime", "toll", "tolling"]],
+	["bookshelf", ["library", "shelf", "archive", "scriptorium", "atlas", "reading", "study", "book", "forbidden"]],
+	["organ", ["chapel", "altar", "reliquary", "shrine", "organ", "hymn", "choir", "nave", "confessional", "stained", "vigil"]],
+	["table", ["dining", "feast", "table", "kitchen", "pantry", "wine", "barrel", "cask", "scullery", "silver"]],
+	["fountain", ["courtyard", "fountain", "well", "water", "pool", "cistern", "spring", "drain"]],
+	["throne", ["throne", "crown", "keep", "ash"]],
+	["mirror", ["mirror", "portrait", "gallery", "silk", "velvet", "ballroom", "dance", "music"]],
+	["cage", ["cell", "dungeon", "prison", "cage", "iron", "chain", "warden", "torture", "barracks"]],
+	["statue", ["crypt", "tomb", "bone", "grave", "coffin", "ossuary", "skull", "mourner", "ossuary"]],
+	["tree", ["tree", "garden", "herb", "loft", "balcony"]],
+	["banner", ["hall", "foyer", "corridor", "stair", "landing", "walk"]],
+]
+
+
+static func setpiece_for(room_name: String) -> String:
+	var low := room_name.to_lower()
+	for rule: Array in SETPIECE_RULES:
+		for word: String in rule[1]:
+			if low.contains(word):
+				return String(rule[0])
+	return "banner"

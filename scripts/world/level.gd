@@ -163,6 +163,7 @@ func _build_from_def() -> void:
 	_build_tiles()
 	_build_background()
 	_build_props()
+	_build_setpiece()
 	_build_gimmicks()
 	_place_coffin()
 	_spawn_player_def()
@@ -176,6 +177,48 @@ func _build_from_def() -> void:
 ## Platforms and hazards authored into the room map.
 ##   m vertical mover   h horizontal mover   D brittle   S spring
 ##   ^ floor spikes     x ceiling spikes
+## One large landmark per room, placed where you cannot miss it.
+func _build_setpiece() -> void:
+	var kind := String(def.get("setpiece", ""))
+	if kind == "":
+		return
+	var path := "res://assets/hd/castle/setpieces/%s.png" % kind
+	if not ResourceLoader.exists(path):
+		return
+	var tex: Texture2D = load(path)
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	var room_w := cols * TILE
+	var x := int(room_w * 0.42)
+	var scale_up := 1.7
+	s.scale = Vector2(scale_up, scale_up)
+	s.position = Vector2(x, CastleData.GROUND_ROW * TILE - tex.get_height() * scale_up)
+	s.z_index = -1
+	add_child(s)
+
+	# a soft light behind it so it reads as the focus of the room
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.86, 0.55, 0.30))
+	grad.set_color(1, Color(1.0, 0.86, 0.55, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 256
+	gt.height = 256
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	var glow := Sprite2D.new()
+	glow.texture = gt
+	glow.position = s.position + Vector2(tex.get_width() * scale_up * 0.5, tex.get_height() * scale_up * 0.5)
+	glow.scale = Vector2(2.2, 1.7)
+	glow.z_index = -2
+	add_child(glow)
+	var t := create_tween().set_loops()
+	t.tween_property(glow, "modulate:a", 0.65, 2.6)
+	t.tween_property(glow, "modulate:a", 0.35, 2.6)
+
+
 func _build_gimmicks() -> void:
 	var map: Array = def.get("rows", [])
 	if map.is_empty():
@@ -310,6 +353,15 @@ func _build_background() -> void:
 	var wall := TextureRect.new()
 	wall.texture = load("res://assets/hd/castle/bg/wall.png")
 	wall.size = Vector2(640, 360)
+	# each floor of the castle gets its own air
+	var tint: Color = {
+		"tower": Color(1.0, 0.94, 0.80),
+		"upper": Color(0.88, 0.84, 1.0),
+		"ground": Color(1.0, 0.98, 0.96),
+		"crypt": Color(0.74, 0.88, 0.94),
+		"abyss": Color(0.76, 0.66, 0.88),
+	}.get(String(def.get("zone", "ground")), Color.WHITE)
+	wall.modulate = tint
 	sky.add_child(wall)
 	pb.add_child(sky)
 
