@@ -554,6 +554,7 @@ func _spawn_player_at(tile_x: int, tile_row: int) -> void:
 	player = PLAYER_SCENE.instantiate()
 	player.global_position = Vector2(tile_x * TILE + TILE * 0.5, tile_row * TILE)
 	add_child(player)
+	player.invuln = 1.2
 	player.died.connect(_on_player_died)
 	player.shook.connect(_on_player_shook)
 
@@ -622,11 +623,16 @@ func _spawn_zombies() -> void:
 		elif spawn_kind == "charger":
 			z = CHARGER_SCENE.instantiate()
 		elif spawn_kind == "roster":
-			# one of the 100, picked from this floor's pool and this spawn's seed
-			var rng := RandomNumberGenerator.new()
-			rng.seed = int(s.get("seed", 1)) + 7919
+			# the balance tool already decided who lives here, based on the level
+			# the player is expected to have on first arrival
 			z = ENEMY_SCENE.instantiate()
-			z.enemy_id = Enemies.pick_for_zone(zone, rng)
+			var plan: Array = RoomSpawns.enemies_for(String(def.get("id", "")))
+			if not plan.is_empty():
+				z.enemy_id = String(plan[int(s.get("seed", 0)) % plan.size()])
+			else:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = int(s.get("seed", 1)) + 7919
+				z.enemy_id = Enemies.pick_for_zone(zone, rng, 2 + tier * 3)
 		else:
 			z = ZOMBIE_SCENE.instantiate()
 			z.kind = spawn_kind

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import io
 import os
+import random
 
 ROOT = r"E:\development\zombie-bloom"
 W, H = 18, 14
@@ -296,15 +297,62 @@ def main() -> None:
             })
             order += 1
 
-    # connections: orthogonal neighbours become doors
+    # A quasi-linear castle: a depth-first spine through every room, plus a few
+    # loops. Fully connecting every neighbour turned the map into a mesh with no
+    # route; a spanning tree gives long corridors and dead ends instead.
     lookup = {(r["grid"][0], r["grid"][1]): r for r in rooms}
+    start = lookup[ENTRANCE]
     for r in rooms:
+        r["links"] = {}
+    # the castle must open inwards: connect the entrance to its right neighbour
+    # before growing the route, otherwise the first door can point anywhere
+    inward = lookup.get((start["grid"][0] + 1, start["grid"][1]))
+    if inward is not None:
+        start["links"]["right"] = inward["id"]
+        inward["links"]["left"] = start["id"]
+        stack = [inward["id"]]
+        visited = {start["id"], inward["id"]}
+    else:
+        stack = [start["id"]]
+        visited = {start["id"]}
+    rng = random.Random(1234)
+    while stack:
+        cur = stack[-1]
+        cr = next(r for r in rooms if r["id"] == cur)
+        x, y = cr["grid"]
+        neighbours = []
+        for side, dx, dy in (("right", 1, 0), ("down", 0, 1), ("left", -1, 0), ("up", 0, -1)):
+            n = lookup.get((x + dx, y + dy))
+            if n is not None and n["id"] not in visited:
+                neighbours.append((side, n))
+        if not neighbours:
+            stack.pop()
+            continue
+        # prefer going deeper and sideways, so the route sweeps the castle
+        neighbours.sort(key=lambda sn: (abs(sn[1]["grid"][0] - x) , rng.random()))
+        side, nxt = neighbours[0]
+        cr["links"][side] = nxt["id"]
+        opposite = {"left": "right", "right": "left", "up": "down", "down": "up"}[side]
+        nxt["links"][opposite] = cur
+        visited.add(nxt["id"])
+        stack.append(nxt["id"])
+
+    # a handful of loops so the route is not a pure tree
+    extra = 0
+    for r in rooms:
+        if extra >= 14:
+            break
         x, y = r["grid"]
-        links = {}
-        for side, dx, dy in (("left", -1, 0), ("right", 1, 0), ("up", 0, -1), ("down", 0, 1)):
-            if (x + dx, y + dy) in lookup:
-                links[side] = lookup[(x + dx, y + dy)]["id"]
-        r["links"] = links
+        for side, dx, dy in (("right", 1, 0), ("down", 0, 1)):
+            n = lookup.get((x + dx, y + dy))
+            if n is None or side in r["links"]:
+                continue
+            if rng.random() < 0.06:
+                r["links"][side] = n["id"]
+                opposite = "left" if side == "right" else "up"
+                n["links"][opposite] = r["id"]
+                extra += 1
+                break
 
     write_gdscript(rooms)
     write_markdown(rooms)

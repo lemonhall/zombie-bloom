@@ -534,7 +534,7 @@ static func _stamp(rows: Array, theme: String, kind: String, zone: String, floor
 	if seed_id % 5 == 2:
 		_place(rows, 2, "o", int(w * 0.7))
 
-	var count := 9 + depth * 3 if kind != "boss" else 2
+	var count := 4 + depth * 2 if kind != "boss" else 2
 	var x := 14
 	while count > 0 and x < w - 8:
 		if rows[floor_row - 3][x] == ".":

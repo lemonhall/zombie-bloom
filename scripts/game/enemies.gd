@@ -122,13 +122,19 @@ static func by_id(id: String) -> Dictionary:
 	return {}
 
 
-static func pick_for_zone(zone: String, rng: RandomNumberGenerator) -> String:
+## `max_hp` keeps the shallow floors gentle: a level-1 room only fields weak
+## enemies, and tougher ones appear as the castle goes deeper.
+static func pick_for_zone(zone: String, rng: RandomNumberGenerator, max_hp: int = 99) -> String:
 	var bodies: Array = ZONE_BODIES.get(zone, ZONE_BODIES["ground"])
 	var want := String(bodies[rng.randi_range(0, bodies.size() - 1)])
 	var pool: Array = []
 	for e in LIST:
-		if String(e["body"]) == want:
+		if String(e["body"]) == want and int(e["hp"]) <= max_hp:
 			pool.append(String(e["id"]))
+	if pool.is_empty():
+		for e in LIST:
+			if int(e["hp"]) <= max_hp:
+				pool.append(String(e["id"]))
 	if pool.is_empty():
 		return String(LIST[0]["id"])
 	return String(pool[rng.randi_range(0, pool.size() - 1)])

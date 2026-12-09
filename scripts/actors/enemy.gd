@@ -64,6 +64,14 @@ func _physics_process(delta: float) -> void:
 		return
 	var dx: float = p.global_position.x - global_position.x
 	var dy: float = p.global_position.y - global_position.y
+	var engaged: bool = absf(dx) < 340.0
+	if not engaged:
+		# out of range: only idle drift, so a room does not all rush at once
+		velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
+		velocity.y = 0.0 if _flying else velocity.y
+		_gravity(delta)
+		move_and_slide()
+		return
 	_dir = 1 if dx > 0 else -1
 	if sprite:
 		sprite.flip_h = _dir < 0
