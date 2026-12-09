@@ -335,7 +335,7 @@ func _apply_weapon(cfg: Dictionary) -> void:
 	cfg["time"] = float(cfg["time"]) * float(w["speed"])
 	cfg["from"] = float(cfg["from"]) * float(w["speed"])
 	cfg["to"] = float(cfg["to"]) * float(w["speed"])
-	cfg["dmg"] = maxi(1, int(round(float(cfg["dmg"]) * float(w["dmg"]))))
+	cfg["dmg"] = maxi(1, int(round(float(cfg["dmg"]) * float(w["dmg"])))) + Game.atk_bonus()
 	cfg["arc"] = float(cfg["arc"]) * float(w["reach"])
 	cfg["hit_y"] = float(cfg["hit_y"]) + float(w.get("hit_y_off", 0.0))
 

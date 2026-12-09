@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Hearts (HP), heart ammo, current weapon and sub-weapon.
+## HP bar, level + exp bar, heart ammo, weapon, sub-weapon, kills.
 
 @onready var kill_label: Label = $Root/Kill
 @onready var center: Label = $Root/Center
@@ -10,20 +10,20 @@ extends CanvasLayer
 @onready var weapon: Label = $Root/Weapon
 @onready var sub_weapon: Label = $Root/SubWeapon
 @onready var toast_label: Label = $Root/Toast
+@onready var hp_fill: ColorRect = $Root/HpBar/Fill
+@onready var hp_text: Label = $Root/HpBar/Value
+@onready var exp_fill: ColorRect = $Root/ExpBar/Fill
+@onready var level_label: Label = $Root/Level
+@onready var room_label: Label = $Root/Room
+
+const HP_W := 150.0
+const EXP_W := 150.0
 
 var _first_weapon := true
-@onready var hearts: Array[TextureRect] = [
-	$Root/Heart1, $Root/Heart2, $Root/Heart3, $Root/Heart4, $Root/Heart5,
-]
-
-var _full: Texture2D
-var _empty: Texture2D
 
 
 func _ready() -> void:
 	add_to_group("hud")
-	_full = load("res://assets/hd/ui/heart_full.png")
-	_empty = load("res://assets/hd/ui/heart_empty.png")
 	center.text = ""
 	sub.text = ""
 	flash_rect.color = Color(1, 1, 1, 0)
@@ -33,23 +33,39 @@ func _ready() -> void:
 	Game.hearts_changed.connect(_on_hearts)
 	Game.weapon_changed.connect(_on_weapon)
 	Game.sub_changed.connect(_on_sub)
-	_on_hp(Game.hp, Game.MAX_HP)
+	Game.exp_changed.connect(_on_exp)
+	Game.level_up.connect(_on_level_up)
+	_on_hp(Game.hp, Game.max_hp)
 	_on_kills(Game.kills)
 	_on_hearts(Game.hearts)
 	_on_weapon(Game.weapon)
 	_on_sub(Game.sub)
+	_on_exp(Game.exp, Game.exp_to_next(), Game.level)
 	var t := create_tween()
-	t.tween_interval(6.0)
+	t.tween_interval(7.0)
 	t.tween_property(hint, "modulate:a", 0.0, 1.2)
 
 
-func _on_hp(hp: int, max_hp: int) -> void:
-	for i in range(hearts.size()):
-		if i < max_hp and i < max_hp:
-			hearts[i].visible = true
-			hearts[i].texture = _full if i < hp else _empty
-		else:
-			hearts[i].visible = false
+func set_room(text: String) -> void:
+	room_label.text = text
+
+
+func _on_hp(hp: int, mx: int) -> void:
+	var ratio := 0.0 if mx <= 0 else clampf(float(hp) / float(mx), 0.0, 1.0)
+	hp_fill.size = Vector2(HP_W * ratio, 10.0)
+	hp_text.text = "%d / %d" % [hp, mx]
+
+
+func _on_exp(e: int, need: int, lv: int) -> void:
+	var base := Game.exp_total(lv)
+	var ratio := 0.0 if need <= 0 else clampf(float(e - base) / float(need), 0.0, 1.0)
+	exp_fill.size = Vector2(EXP_W * ratio, 5.0)
+	level_label.text = "LV %d" % lv
+
+
+func _on_level_up(lv: int) -> void:
+	toast("LEVEL UP  ->  LV %d" % lv)
+	Sfx.play("clear", 1.15, -3.0)
 
 
 func _on_kills(kills: int) -> void:

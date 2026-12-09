@@ -1,44 +1,66 @@
 extends Node2D
-## Boots one stage, owns the end-of-run loop and the debug screenshot hook.
+## Boots the castle, owns the death/retry loop, the map screen and the debug
+## screenshot hook.
 
-@onready var level: Node2D = $Level
+@onready var castle: Node = $Castle
 @onready var hud: CanvasLayer = $HUD
+@onready var map: CanvasLayer = $Map
 
-var _ending := false
+var _dead := false
 
 
 func _ready() -> void:
 	Game.reset()
+	castle.room_changed.connect(_on_room_changed)
+	castle.map_changed.connect(_on_map_changed)
+	map.castle = castle
 	Game.run_ended.connect(_on_run_end)
+	castle.start("hall")
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot_run()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _ending and event.is_action_pressed("restart"):
-		get_tree().reload_current_scene()
+	if event.is_action_pressed("map"):
+		map.toggle()
+	elif event.is_action_pressed("pause") and map.visible:
+		map.toggle()
+	elif _dead and event.is_action_pressed("restart"):
+		_retry()
+
+
+func _on_room_changed(_id: String, room_name: String) -> void:
+	hud.set_room(room_name)
+
+
+func _on_map_changed() -> void:
+	map.refresh()
 
 
 func _on_run_end(result: String) -> void:
-	if _ending:
+	if result != "dead":
 		return
-	_ending = true
-	hud.show_end(result)
-	await get_tree().create_timer(2.2).timeout
-	if is_inside_tree():
-		get_tree().reload_current_scene()
+	_dead = true
+	hud.show_end("dead")
+	await get_tree().create_timer(1.9).timeout
+	_retry()
 
 
-## Drives a short scripted run so a windowed launch can be screenshotted with
-## real gameplay on screen: one while running, one on the swing.
+func _retry() -> void:
+	_dead = false
+	Game.revive()
+	hud.show_end("")
+	castle.retry()
+
+
+## Scripted run for the screenshot harness.
 func _shot_run() -> void:
-	await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(0.5).timeout
 	Input.action_press("move_right")
-	await get_tree().create_timer(1.35).timeout
-	await _capture("shot_run")
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(1.2).timeout
+	await _capture("shot_castle")
 	Input.action_release("move_right")
-	await get_tree().create_timer(0.12).timeout
+	await get_tree().create_timer(0.2).timeout
 	Input.action_press("jump")
 	await get_tree().create_timer(0.1).timeout
 	Input.action_release("jump")
@@ -46,12 +68,16 @@ func _shot_run() -> void:
 	Input.action_press("attack")
 	await get_tree().create_timer(0.07).timeout
 	Input.action_release("attack")
-	await get_tree().create_timer(0.05).timeout
-	await _capture("shot_attack")
+	await get_tree().create_timer(0.06).timeout
+	await _capture("shot_castle_hit")
+	await get_tree().create_timer(0.2).timeout
+	map.toggle()
+	await get_tree().create_timer(0.2).timeout
+	await _capture("shot_map")
+	map.toggle()
 	get_tree().quit()
 
 
 func _capture(name: String) -> void:
 	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	img.save_png("res://.preview/%s.png" % name)
+	get_viewport().get_texture().get_image().save_png("res://.preview/%s.png" % name)

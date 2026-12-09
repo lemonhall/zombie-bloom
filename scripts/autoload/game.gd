@@ -8,12 +8,16 @@ signal hearts_changed(hearts: int)
 signal weapon_changed(id: String)
 signal sub_changed(id: String)
 signal run_ended(result: String)  # "dead" | "clear"
+signal exp_changed(exp: int, need: int, level: int)
+signal level_up(level: int)
 
-const MAX_HP := 5
 const START_HP := 3
 const MAX_HEARTS := 99
 
 var hp: int = START_HP
+var max_hp: int = 5
+var level: int = 1
+var exp: int = 0
 var kills: int = 0
 var hearts: int = 0
 var weapon: String = "bat"
@@ -34,6 +38,7 @@ func _register_input() -> void:
 		"jump": [KEY_SPACE, KEY_W, KEY_UP, KEY_Z],
 		"attack": [KEY_J, KEY_K, KEY_X],
 		"swap": [KEY_Q],
+		"map": [KEY_M],
 		"sub": [KEY_L],
 		"crouch": [KEY_S, KEY_DOWN],
 		"restart": [KEY_R],
@@ -49,7 +54,8 @@ func _register_input() -> void:
 	# gamepad: d-pad + face buttons
 	var pad := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT,
 		"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "sub": JOY_BUTTON_Y,
-		"crouch": JOY_BUTTON_DPAD_DOWN, "swap": JOY_BUTTON_LEFT_SHOULDER}
+		"crouch": JOY_BUTTON_DPAD_DOWN, "swap": JOY_BUTTON_LEFT_SHOULDER,
+		"map": JOY_BUTTON_BACK}
 	for action: String in pad:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
@@ -60,6 +66,9 @@ func _register_input() -> void:
 
 func reset() -> void:
 	hp = START_HP
+	max_hp = 5
+	level = 1
+	exp = 0
 	kills = 0
 	hearts = 0
 	weapon = "bat"
@@ -67,9 +76,10 @@ func reset() -> void:
 	sub = ""
 	running = true
 	result = ""
-	hp_changed.emit(hp, MAX_HP)
+	hp_changed.emit(hp, max_hp)
 	kills_changed.emit(kills)
 	hearts_changed.emit(hearts)
+	exp_changed.emit(exp, exp_to_next(), level)
 	weapon_changed.emit(weapon)
 	sub_changed.emit(sub)
 
@@ -78,7 +88,7 @@ func hurt(amount: int = 1) -> bool:
 	if not running:
 		return false
 	hp = max(0, hp - amount)
-	hp_changed.emit(hp, MAX_HP)
+	hp_changed.emit(hp, max_hp)
 	if hp == 0:
 		running = false
 		result = "dead"
@@ -87,10 +97,10 @@ func hurt(amount: int = 1) -> bool:
 
 
 func heal(amount: int = 1) -> bool:
-	if hp >= MAX_HP:
+	if hp >= max_hp:
 		return false
-	hp = mini(MAX_HP, hp + amount)
-	hp_changed.emit(hp, MAX_HP)
+	hp = mini(max_hp, hp + amount)
+	hp_changed.emit(hp, max_hp)
 	return true
 
 
@@ -102,6 +112,7 @@ func add_kill() -> void:
 func add_hearts(n: int) -> void:
 	hearts = clampi(hearts + n, 0, MAX_HEARTS)
 	hearts_changed.emit(hearts)
+	exp_changed.emit(exp, exp_to_next(), level)
 
 
 func spend_heart() -> bool:
@@ -144,3 +155,40 @@ func clear() -> void:
 	running = false
 	result = "clear"
 	run_ended.emit(result)
+
+## Aria of Sorrow style curve: total exp for level L is L(L+1)(3L+8).
+func exp_total(l: int) -> int:
+	return l * (l + 1) * (3 * l + 8)
+
+
+func exp_to_next() -> int:
+	return exp_total(level + 1) - exp_total(level)
+
+
+## Flat damage bonus that grows with level; this is what makes grinding pay off.
+func atk_bonus() -> int:
+	return level - 1
+
+
+func add_exp(amount: int) -> void:
+	if not running:
+		return
+	exp += amount
+	var levels := 0
+	while exp >= exp_total(level + 1):
+		level += 1
+		max_hp += 12
+		hp = mini(max_hp, hp + 12)
+		levels += 1
+	if levels > 0:
+		hp_changed.emit(hp, max_hp)
+		level_up.emit(level)
+	exp_changed.emit(exp, exp_to_next(), level)
+
+
+## Death in a castle room costs progress in that room, not the whole run.
+func revive() -> void:
+	hp = max_hp
+	running = true
+	result = ""
+	hp_changed.emit(hp, max_hp)

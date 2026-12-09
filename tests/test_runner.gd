@@ -39,6 +39,8 @@ func _run() -> void:
 	await _test_whip()
 	await _test_weapon_cycle()
 	await _test_attack_facing()
+	await _test_castle()
+	await _test_progression()
 	await _test_pit_death()
 
 
@@ -188,7 +190,7 @@ func _test_pickups() -> void:
 	check(Game.hearts == 1, "heart pickup adds ammo (got %d)" % Game.hearts)
 
 	Game.hp = 1
-	Game.hp_changed.emit(Game.hp, Game.MAX_HP)
+	Game.hp_changed.emit(Game.hp, Game.max_hp)
 	var p: Node2D = PICK.instantiate()
 	p.kind = "potion"
 	p.global_position = player.global_position + Vector2(0, -30)
@@ -364,6 +366,84 @@ func _test_attack_facing() -> void:
 	check(player._flip_for("sweep") == true, "sweep facing left is mirrored")
 	player.facing = 1
 	check(player._flip_for("attack") == true, "bat attack keeps the default convention")
+
+
+func _test_castle() -> void:
+	print("[castle]")
+	var ids := CastleData.room_ids()
+	check(ids.size() == 6, "six rooms in the castle (%d)" % ids.size())
+
+	var links_ok := true
+	for r in CastleData.ROOMS:
+		var links: Dictionary = CastleData.LINKS.get(String(r["id"]), {})
+		for side: String in links:
+			if not ids.has(String(links[side])):
+				links_ok = false
+	check(links_ok, "every door points at a room that exists")
+
+	var castle: Node = load("res://scenes/castle/castle.tscn").instantiate()
+	add_child(castle)
+	castle.start("hall")
+	await _wait_frames(3)
+	check(castle.current_id == "hall", "castle starts in the hall")
+	check(_count_zombies(castle.current) > 0, "the hall spawns zombies")
+	var hall_count := _count_zombies(castle.current)
+
+	# kill one, leave, come back: the room must be repopulated
+	var z: Node = null
+	for n in castle.current.get_children():
+		if n.is_in_group("zombies"):
+			z = n
+			break
+	if z != null:
+		z.take_damage(99, 0)
+	await _wait_frames(3)
+	castle._on_room_exit("right")
+	await _wait_frames(4)
+	check(castle.current_id == "gallery", "the right door leads to the gallery")
+	check(_count_zombies(castle.current) > 0, "the gallery spawns zombies too")
+	castle._on_room_exit("left")
+	await _wait_frames(4)
+	check(castle.current_id == "hall", "the left door leads back")
+	check(_count_zombies(castle.current) == hall_count,
+		"re-entering the hall respawns every zombie (%d)" % _count_zombies(castle.current))
+
+	castle.queue_free()
+	await _wait_frames(2)
+
+
+func _count_zombies(root: Node) -> int:
+	var n := 0
+	if root == null:
+		return 0
+	for c in root.get_children():
+		if c.is_in_group("zombies"):
+			n += 1
+	return n
+
+
+func _test_progression() -> void:
+	print("[progression]")
+	var lv := Game.level
+	var mx := Game.max_hp
+	var need := Game.exp_to_next()
+	check(need > 0, "level 1 needs exp (%d)" % need)
+	Game.add_exp(need)
+	await _wait_frames(2)
+	check(Game.level == lv + 1, "exp fills the bar and levels up (lv %d)" % Game.level)
+	check(Game.max_hp == mx + 12, "each level adds 12 max hp (%d -> %d)" % [mx, Game.max_hp])
+	check(Game.atk_bonus() == Game.level - 1, "attack bonus tracks the level")
+
+	var exp_before := Game.exp
+	var z: Node = null
+	for n in get_tree().get_nodes_in_group("zombies"):
+		if n.state != Zombie.State.DEAD:
+			z = n
+			break
+	if z != null:
+		z.take_damage(99, 0)
+		await _wait_frames(2)
+		check(Game.exp > exp_before, "killing a zombie grants exp (%d -> %d)" % [exp_before, Game.exp])
 
 
 func _test_pit_death() -> void:

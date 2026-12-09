@@ -24,6 +24,7 @@ const KIND := {
 const PICKUP_SCENE := preload("res://scenes/pickups/pickup.tscn")
 
 @export var kind: String = "walker"
+@export var tier: int = 0
 
 var state: State = State.PATROL
 var hp: int = 3
@@ -47,7 +48,7 @@ var _hurt_flash := 0.0
 func _ready() -> void:
 	add_to_group("zombies")
 	var cfg: Dictionary = KIND.get(kind, KIND["walker"])
-	hp = int(cfg["hp"])
+	hp = int(cfg["hp"]) + tier * 2
 	speed = float(cfg["speed"])
 	patrol_speed = float(cfg["patrol"])
 	damage = int(cfg["damage"])
@@ -223,6 +224,7 @@ func take_damage(amount: int, from_x: float) -> void:
 func _die() -> void:
 	state = State.DEAD
 	Game.add_kill()
+	Game.add_exp(_exp_value())
 	Sfx.play_varied("z_die", 0.1)
 	blood.restart()
 	blood.emitting = true
@@ -238,7 +240,12 @@ func _die() -> void:
 	t.tween_callback(queue_free)
 
 
-## Castlevania-adjacent: the horde itself is a source of hearts.
+## EXP scales with the room tier, so deeper rooms are worth farming.
+func _exp_value() -> int:
+	var base: int = int({"walker": 12, "runner": 16, "brute": 40}.get(kind, 12))
+	return int(base) + tier * 6
+
+
 func _drop_loot() -> void:
 	var roll := randf()
 	var drop := ""

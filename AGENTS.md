@@ -27,13 +27,15 @@ E:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 ## 目录
 
 ```
-scripts/autoload/   Game（血量/击杀/结局信号）、Sfx（音效池）
-scripts/actors/     player.gd（状态机+手感）、zombie.gd（巡逻/追击/撕咬）
-scripts/world/      level.gd（关卡=数据，含地形/刷怪/背景/相机）、camera_rig.gd
-scripts/ui/         hud.gd（心、击杀数、结算、闪白）
-scripts/util/       sprite_sheet.gd（从 png 组装 SpriteFrames）
-scenes/             main / world/level_01 / actors/{player,zombie} / ui/hud
-tests/              test_runner（断言）、traversal_probe（自动通关）
+scripts/autoload/   Game（血量/经验/等级/武器/红心）、Sfx（音效池）
+scripts/actors/     player.gd（状态机+手感）、zombie.gd（巡逻/追击/撕咬/经验）
+scripts/castle/     CastleData（6 个房间的种子数据）、castle.gd（房间切换）
+scripts/world/      level.gd（一个房间：无 def 时是手工教学关，有 def 时按数据生成）、camera_rig.gd
+scripts/props/      candle.gd、door.gd
+scripts/pickups/    pickup.gd    scripts/combat/ dagger.gd、whip_lash.gd
+scripts/ui/         hud.gd（血条/经验条/等级/房间名）、map_overlay.gd（M 地图屏）
+scenes/             main / castle/castle / world/level_01（房间模板）/ actors / ui
+tests/              test_runner、traversal_probe、facing_check、pose_sheet、hand_check、action_shots、gameplay_shots
 tools/              资源生成脚本（Python + Pillow）
 assets/art/         出图原图（不要手改）
 assets/hd/          游戏实际使用的图（由 tools 生成）
@@ -55,6 +57,10 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 
 ## 代码约定
 
+- 城堡是数据：`CastleData.ROOMS`（格子坐标/名字/难度/宽度/种子）+ `LINKS`（左右门指向哪个房间）。加房间 = 两边各加一行。
+- 房间模板只有一个场景 `scenes/world/level_01.tscn` + `level.gd`：**没有 `setup(def)` 就是手工教学关**（测试和探测器用它），有 def 就按数据生成。
+- 切换房间由 `castle.gd` 负责：销毁旧房 → `CastleData.room_def(id, entry)` → 生成新房 → 门信号接上。房间重建就是刷怪重生，不要另加"重生"逻辑。
+- 经验曲线 `Game.exp_total(L) = L(L+1)(3L+8)`（照 AoS）；升级 +12 上限血、攻击加成 = 等级-1，伤害在 ``_apply_weapon` 里加。
 - 主角手感参数集中在 `player.gd` 顶部常量；跳跃高度 ≈3.9 格（124px），2 格坑必然能过。二段跳 `AIR_JUMPS=1`，落地重置。
 - 三连击配置在 `player.gd::COMBO`（每段的时长、判定窗口、伤害、位移、弧光）。`CROUCH_ATTACK` 是蹲下时的低扫。加招式改这两张表。
 - 武器只做倍率（`scripts/game/weapons.gd`）：伤害 / 出招速度 / 攻击距离，套在同一套三连击上。加武器改这张表 + 捡拾分支。
@@ -71,8 +77,9 @@ assets/hd/          游戏实际使用的图（由 tools 生成）
 
 ## 当前状态（2026-12-09）
 
-M0 已过：一条 140 格关卡可跑跳砍通关，20 只僵尸，死亡重开，HUD，相机跟随+震屏。
-详见 `docs/plan/v1-index.md`。
+0.1 已发版（tag `v0.1.0`）：一条手工关卡 + 四武器 + 完整动作。
+0.2 进行中：古堡 = 6 个种子房间、门切换、离开即重生、经验/等级、M 地图屏。
+设计见 `docs/plan/v2-castle.md`，0.1 范围见 `docs/plan/v1-index.md`。
 
 ## 待办
 

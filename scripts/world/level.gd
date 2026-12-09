@@ -1,9 +1,10 @@
 extends Node2D
-## Stage 01. Layout, tiles and spawns are data in this file so the whole level
-## can be retuned in one place; M1 can move the static parts into .tscn nodes.
+## One room. With no `def` it builds the hand-authored tutorial stage (used by
+## the test harnesses); with a `def` from CastleData it builds that room.
+
+signal exited(side: String)
 
 const TILE := 32
-const COLS := 140
 const ROWS := 22
 const GROUND_ROW := 16
 
@@ -16,7 +17,9 @@ const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 
-## Castlevania candles: one slash, one drop. (x in tiles, item id)
+const DOOR_SCENE := preload("res://scenes/props/door.tscn")
+
+## Tutorial layout: candles only (the rest of the layout is hardcoded).
 const CANDLES := [
 	{"x": 9, "drop": "heart"},
 	{"x": 16, "drop": "heart"},
@@ -38,24 +41,30 @@ const CANDLES := [
 	{"x": 124, "drop": "heart"},
 ]
 
+var def: Dictionary = {}
 var player: Player
 var camera: Camera2D
 var tiled: TileMapLayer
 var exit_area: Area2D
+var cols := 140
 
 var _cells: Dictionary = {}
 var _spawns: Array = []
+var _candles: Array = []
+var _leaving := false
+
+
+func setup(d: Dictionary) -> void:
+	def = d
 
 
 func _ready() -> void:
-	_build_layout()
-	_build_tiles()
-	_build_background()
-	_build_exit()
-	_spawn_player()
-	_spawn_zombies()
-	_spawn_candles()
-	_build_camera()
+	if def.is_empty():
+		cols = 140
+		_build_tutorial()
+	else:
+		cols = int(def.get("width", 120))
+		_build_from_def()
 
 
 func _process(_delta: float) -> void:
@@ -65,9 +74,8 @@ func _process(_delta: float) -> void:
 		player.kill_by_pit()
 
 
-# ------------------------------------------------------------------ layout
-func _build_layout() -> void:
-	# Walkable ground runs. Gaps between them are pits (2 tiles = 32 px).
+# ------------------------------------------------------------------ tutorial
+func _build_tutorial() -> void:
 	_ground(0, 17)
 	_ground(20, 34)
 	_ground(37, 52)
@@ -75,8 +83,6 @@ func _build_layout() -> void:
 	_ground(75, 95)
 	_ground(98, 139)
 
-	# Wooden platforms: (x, row, width). Rows 13 and 11 are the reachable steps
-	# for a ~62 px jump (row 16 is the ground surface).
 	_plat(6, 13, 4)
 	_plat(24, 13, 3)
 	_plat(28, 11, 3)
@@ -90,36 +96,56 @@ func _build_layout() -> void:
 	_plat(110, 11, 4)
 	_plat(116, 13, 4)
 
-	# Stone steps / cover
 	_rect(44, 14, 46, 15, T_STONE)
 	_rect(82, 13, 85, 15, T_STONE)
 	_rect(101, 14, 102, 15, T_STONE)
 	_rect(126, 14, 131, 15, T_STONE)
 
 	_spawns = [
-		{"x": 12, "kind": "walker"},
-		{"x": 15, "kind": "walker"},
-		{"x": 24, "kind": "runner"},
-		{"x": 29, "kind": "walker"},
-		{"x": 33, "kind": "brute"},
-		{"x": 41, "kind": "walker"},
-		{"x": 47, "kind": "runner"},
-		{"x": 50, "kind": "walker"},
-		{"x": 60, "kind": "walker"},
-		{"x": 67, "kind": "runner"},
-		{"x": 71, "kind": "walker"},
-		{"x": 80, "kind": "walker"},
-		{"x": 86, "kind": "brute"},
-		{"x": 90, "kind": "walker"},
-		{"x": 100, "kind": "runner"},
-		{"x": 107, "kind": "walker"},
-		{"x": 113, "kind": "brute"},
-		{"x": 119, "kind": "walker"},
-		{"x": 124, "kind": "runner"},
-		{"x": 130, "kind": "walker"},
+		{"x": 12, "kind": "walker"}, {"x": 15, "kind": "walker"},
+		{"x": 24, "kind": "runner"}, {"x": 29, "kind": "walker"},
+		{"x": 33, "kind": "brute"}, {"x": 41, "kind": "walker"},
+		{"x": 47, "kind": "runner"}, {"x": 50, "kind": "walker"},
+		{"x": 60, "kind": "walker"}, {"x": 67, "kind": "runner"},
+		{"x": 71, "kind": "walker"}, {"x": 80, "kind": "walker"},
+		{"x": 86, "kind": "brute"}, {"x": 90, "kind": "walker"},
+		{"x": 100, "kind": "runner"}, {"x": 107, "kind": "walker"},
+		{"x": 113, "kind": "brute"}, {"x": 119, "kind": "walker"},
+		{"x": 124, "kind": "runner"}, {"x": 130, "kind": "walker"},
 	]
+	_candles = CANDLES
+
+	_build_tiles()
+	_build_background()
+	_build_exit()
+	_spawn_player_at(3)
+	_spawn_zombies()
+	_spawn_candles()
+	_build_camera()
 
 
+# ------------------------------------------------------------------ castle room
+func _build_from_def() -> void:
+	for run: Array in def.get("ground", []):
+		_ground(int(run[0]), int(run[1]))
+	for p: Array in def.get("plats", []):
+		_plat(int(p[0]), int(p[1]), int(p[2]))
+	for b: Array in def.get("blocks", []):
+		_rect(int(b[0]), int(b[1]), int(b[2]), int(b[3]), T_STONE)
+
+	_spawns = def.get("spawns", [])
+	_candles = def.get("candles", [])
+
+	_build_tiles()
+	_build_background()
+	_spawn_player_entry()
+	_spawn_zombies()
+	_spawn_candles()
+	_build_doors()
+	_build_camera()
+
+
+# ------------------------------------------------------------------ layout
 func _ground(x0: int, x1: int) -> void:
 	for x in range(x0, x1 + 1):
 		for y in range(GROUND_ROW, ROWS):
@@ -159,8 +185,6 @@ func _make_tileset() -> TileSet:
 	src.texture_region_size = Vector2i(TILE, TILE)
 	var full := PackedVector2Array([
 		Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)])
-	# Planks are one-way: jump up through them, land on top. Without this a
-	# platform hanging over a gap blocks the jump and drops her into the pit.
 	var slab := PackedVector2Array([
 		Vector2(-16, -16), Vector2(16, -16), Vector2(16, -6), Vector2(-16, -6)])
 	for i in range(4):
@@ -231,28 +255,59 @@ func _build_background() -> void:
 
 
 # ------------------------------------------------------------------ actors
-func _spawn_player() -> void:
+func _spawn_player_at(tile_x: int) -> void:
 	player = PLAYER_SCENE.instantiate()
-	player.global_position = Vector2(3 * TILE, GROUND_ROW * TILE)
+	player.global_position = Vector2(tile_x * TILE, GROUND_ROW * TILE)
 	add_child(player)
 	player.died.connect(_on_player_died)
 	player.shook.connect(_on_player_shook)
 
 
+## Entering through a door puts her just inside the opposite wall.
+func _spawn_player_entry() -> void:
+	var entry := String(def.get("entry", "start"))
+	if entry == "right":
+		_spawn_player_at(cols - 5)
+		player.facing = -1
+	else:
+		_spawn_player_at(4)
+		if entry == "left":
+			player.facing = 1
+
+
 func _spawn_zombies() -> void:
+	var tier := int(def.get("tier", 0))
 	for s: Dictionary in _spawns:
 		var z: Node2D = ZOMBIE_SCENE.instantiate()
 		z.kind = String(s["kind"])
+		z.tier = tier
 		z.global_position = Vector2(int(s["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
 		add_child(z)
 
 
 func _spawn_candles() -> void:
-	for c: Dictionary in CANDLES:
+	for c: Dictionary in _candles:
 		var k: Node2D = CANDLE_SCENE.instantiate()
 		k.drop = String(c["drop"])
 		k.global_position = Vector2(int(c["x"]) * TILE + TILE * 0.5, GROUND_ROW * TILE)
 		add_child(k)
+
+
+func _build_doors() -> void:
+	var doors: Dictionary = def.get("doors", {})
+	for side: String in doors:
+		var x := int(doors.get(side + "_x", CastleData.door_x(def, side)))
+		var d: Node2D = DOOR_SCENE.instantiate()
+		d.position = Vector2(x * TILE + TILE * 0.5, GROUND_ROW * TILE)
+		add_child(d)
+		d.entered.connect(_on_door_entered.bind(side))
+
+
+func _on_door_entered(side: String) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	exited.emit(side)
 
 
 func _build_exit() -> void:
@@ -287,7 +342,7 @@ func _build_camera() -> void:
 	camera.set_script(load("res://scripts/world/camera_rig.gd"))
 	add_child(camera)
 	camera.limit_left = 0
-	camera.limit_right = COLS * TILE
+	camera.limit_right = cols * TILE
 	camera.limit_top = 0
 	camera.limit_bottom = ROWS * TILE
 	camera.position = Vector2(3 * TILE + 60, GROUND_ROW * TILE - 30)
