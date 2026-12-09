@@ -14,11 +14,14 @@ const T_FILL := 1
 const T_BRICK := 2
 const T_LEDGE := 3
 const T_DARK := 4
+const T_SLOPE_UP := 5
+const T_SLOPE_DOWN := 6
 
 const PLAYER_SCENE := preload("res://scenes/actors/player.tscn")
 const ZOMBIE_SCENE := preload("res://scenes/actors/zombie.tscn")
 const BONE_SCENE := preload("res://scenes/actors/bone_thrower.tscn")
 const CHARGER_SCENE := preload("res://scenes/actors/charger.tscn")
+const BOSS_SCENE := preload("res://scenes/actors/boss.tscn")
 const ROCK_TRAP_SCENE := preload("res://scenes/props/rock_trap.tscn")
 const CANDLE_SCENE := preload("res://scenes/props/candle.tscn")
 const DOOR_SCENE := preload("res://scenes/props/door.tscn")
@@ -169,6 +172,7 @@ func _build_from_def() -> void:
 	_build_background()
 	_build_props()
 	_build_setpiece()
+	_build_furniture()
 	_build_gimmicks()
 	_build_light_pools()
 	_build_foreground()
@@ -367,6 +371,23 @@ func _build_light_pools() -> void:
 		var t := create_tween().set_loops()
 		t.tween_property(s, "modulate:a", 0.55, 0.9 + randf() * 0.6)
 		t.tween_property(s, "modulate:a", 0.95, 0.9 + randf() * 0.6)
+
+
+## Small props arranged around the landmark, from the room's own vignette.
+func _build_furniture() -> void:
+	for f: Dictionary in def.get("furniture", []):
+		var kind := String(f["kind"])
+		var path := "res://assets/hd/castle/setpieces/%s.png" % kind
+		if not ResourceLoader.exists(path):
+			continue
+		var tex: Texture2D = load(path)
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.centered = false
+		s.position = Vector2(int(f["x"]) * TILE + TILE * 0.5 - tex.get_width() * 0.5,
+			(int(f["row"]) + 1) * TILE - tex.get_height())
+		s.z_index = -1
+		add_child(s)
 
 
 func _build_gimmicks() -> void:
@@ -607,6 +628,18 @@ func _spawn_zombies() -> void:
 
 
 ## Nobody may start on top of the player, or she enters the room already hurt.
+## Boss rooms hold one boss instead of the normal horde.
+func _spawn_boss(tier: int) -> void:
+	var boss: Node2D = BOSS_SCENE.instantiate()
+	boss.tier = tier
+	boss.global_position = Vector2(cols * TILE * 0.7, (_floor_row - 1) * TILE)
+	add_child(boss)
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("show_boss"):
+		hud.show_boss(String(def.get("name", "BOSS")), 1.0)
+		boss.hp_changed.connect(func(r: float) -> void: hud.update_boss(r))
+
+
 func _separate_spawns() -> void:
 	if player == null:
 		return

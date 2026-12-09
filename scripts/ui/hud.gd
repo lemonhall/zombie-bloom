@@ -15,6 +15,9 @@ extends CanvasLayer
 @onready var exp_fill: ColorRect = $Root/ExpBar/Fill
 @onready var level_label: Label = $Root/Level
 @onready var room_label: Label = $Root/Room
+@onready var boss_bar: Control = $Root/BossBar
+@onready var boss_fill: ColorRect = $Root/BossBar/Fill
+@onready var boss_name: Label = $Root/BossBar/Name
 
 const HP_W := 150.0
 const EXP_W := 150.0
@@ -27,6 +30,7 @@ func _ready() -> void:
 	center.text = ""
 	sub.text = ""
 	flash_rect.color = Color(1, 1, 1, 0)
+	boss_bar.visible = false
 	hint.modulate.a = 1.0
 	Game.hp_changed.connect(_on_hp)
 	Game.kills_changed.connect(_on_kills)
@@ -117,3 +121,17 @@ func show_end(result: String) -> void:
 		center.text = "STAGE CLEAR"
 		center.modulate = Color(0.7, 1.0, 0.8)
 	sub.text = "press R"
+
+## Boss health bar across the top of the screen.
+func show_boss(name: String, ratio: float) -> void:
+	boss_bar.visible = true
+	boss_name.text = name
+	boss_fill.size = Vector2(420.0 * clampf(ratio, 0.0, 1.0), 8.0)
+
+
+func update_boss(ratio: float) -> void:
+	boss_fill.size = Vector2(420.0 * clampf(ratio, 0.0, 1.0), 8.0)
+
+
+func hide_boss() -> void:
+	boss_bar.visible = false

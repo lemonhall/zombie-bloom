@@ -27,7 +27,7 @@ ZONES = {
     "abyss":  {"tint": (0.88, 0.72, 1.08), "detail": "crack", "trim": (180, 120, 190)},
 }
 
-TILES = ["floor_top", "floor_fill", "brick", "ledge", "dark"]
+TILES = ["floor_top", "floor_fill", "brick", "ledge", "dark", "slope_up", "slope_down"]
 
 
 def recolor(im: Image.Image, tint: tuple, blend: float = 0.3) -> Image.Image:
