@@ -60,11 +60,15 @@ func _ready() -> void:
 	print("thrower cool: ", thrower.get("_cool"))
 	if room.camera:
 		room.camera.global_position = thrower.global_position + Vector2(-110, -70)
-	# wait for the next throw, then take four frames in a row to catch the bone
-	await get_tree().create_timer(1.6).timeout
-	for k in range(4):
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.preview/bone_%d.png" % k)
-		for f in range(3):
+	# throw once on demand and photograph the middle of the flight
+	thrower._throw(p)
+	for step in range(4):
+		for f in range(11):
 			await get_tree().physics_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.preview/bone_%d.png" % step)
+		var names := ""
+		for b in get_tree().get_nodes_in_group("bones"):
+			names += str(b.global_position) + " "
+		print("frame ", step, " bones=", names)
 	get_tree().quit(0)

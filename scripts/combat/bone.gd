@@ -1,64 +1,60 @@
-extends Area2D
-## A thrown bone: arcs toward where the player stood, hurts on contact, and
-## shatters on the floor.
+extends Node2D
+## A thrown bone, aimed with a real ballistic arc at where she stands.
+## Plain Node2D with distance-based hits: an Area2D kept dying on its spawn
+## frame against the floor, so you never saw it fly.
 
 const DAMAGE := 1
+const GRAVITY := 1400.0
+const HIT_RADIUS := 30.0
+const FLIGHT_TIME := 0.72
 
 var velocity := Vector2.ZERO
-var _life := 3.0
+var floor_y := 999999.0
+var _life := 2.5
 var _spin := 0.0
+var _done := false
 
 
 func _ready() -> void:
-	collision_layer = 0
-	collision_mask = 2
-	body_entered.connect(_on_body)
-	var shape := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
-	circle.radius = 9.0
-	shape.shape = circle
-	add_child(shape)
-
-	for i in range(3):
-		var seg := ColorRect.new()
-		seg.color = Color(1.0, 0.97, 0.86, 1.0)
-		seg.size = Vector2(16, 5)
-		seg.position = Vector2(-8, -3 + i * 5 - 5)
-		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(seg)
+	z_index = 6
+	add_to_group("bones")
+	var s := Sprite2D.new()
+	s.texture = load("res://assets/hd/castle/fx/bone.png")
+	add_child(s)
 
 
-func launch(to: Vector2, _facing: int) -> void:
-	# 45 degree lob that reaches the target x in about 0.9 s
-	var dx := to.x
-	var t := 0.9
-	velocity = Vector2(dx / t, -420.0)
+## Lob it so it reaches `target` in FLIGHT_TIME seconds.
+func aim_at(target: Vector2) -> void:
+	var t := FLIGHT_TIME
+	velocity.x = (target.x - global_position.x) / t
+	velocity.y = (target.y - global_position.y) / t - 0.5 * GRAVITY * t
 
 
 func _physics_process(delta: float) -> void:
-	_life -= delta
-	velocity.y += 1500.0 * delta
-	position += velocity * delta
-	_spin += delta * 8.0
-	rotation = _spin
-	if _life <= 0.0 or global_position.y > 900.0:
-		queue_free()
-	# shatter on the floor
-	var space := get_world_2d().direct_space_state
-	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0, 10), 1)
-	if not space.intersect_ray(q).is_empty():
-		_shatter()
-
-
-func _on_body(body: Node2D) -> void:
-	if not body.is_in_group("player"):
+	if _done:
 		return
-	if body.has_method("take_damage"):
-		body.take_damage(DAMAGE, global_position.x)
-	_shatter()
+	_life -= delta
+	velocity.y += GRAVITY * delta
+	position += velocity * delta
+	_spin += delta * 11.0
+	rotation = _spin
+
+	var p := get_tree().get_first_node_in_group("player")
+	if p != null and is_instance_valid(p):
+		if global_position.distance_to(p.global_position + Vector2(0, -34)) < HIT_RADIUS:
+			if p.has_method("take_damage"):
+				p.take_damage(DAMAGE, global_position.x)
+			_finish()
+			return
+
+	if _life <= 0.0 or global_position.y >= floor_y:
+		_finish()
 
 
-func _shatter() -> void:
+func _finish() -> void:
+	if _done:
+		return
+	_done = true
 	var t := create_tween()
-	t.tween_property(self, "modulate:a", 0.0, 0.12)
+	t.tween_property(self, "modulate:a", 0.0, 0.15)
 	t.tween_callback(queue_free)

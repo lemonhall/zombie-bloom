@@ -53,7 +53,8 @@ func _physics_process(delta: float) -> void:
 	var dy: float = absf(p.global_position.y - global_position.y)
 	_facing = 1 if dx > 0 else -1
 	if sprite:
-		sprite.flip_h = _facing > 0
+		# the art faces right by default, so it flips when she is on the left
+		sprite.flip_h = _facing < 0
 
 	if _cool <= 0.0 and absf(dx) < RANGE and dy < 160.0:
 		_cool = THROW_INTERVAL
@@ -67,10 +68,12 @@ func _physics_process(delta: float) -> void:
 
 func _throw(target: Node2D) -> void:
 	var bone: Node2D = BONE_SCENE.instantiate()
-	bone.global_position = global_position + Vector2(_facing * 12, -52)
-	add_child(bone)
-	var to := (target.global_position + Vector2(0, -28)) - bone.global_position
-	bone.launch(to, _facing)
+	# spawn in world space at hand height; as a child it appeared at his feet and
+	# died on the first frame, so you never saw it fly
+	get_parent().add_child(bone)
+	bone.global_position = global_position + Vector2(_facing * 20, -86)
+	bone.floor_y = global_position.y + 6.0
+	bone.aim_at(target.global_position + Vector2(0, -34))
 	if sprite and sprite.sprite_frames and sprite.sprite_frames.has_animation("throw"):
 		sprite.play("throw")
 	Sfx.play_varied("swing", 0.2, -6.0)
